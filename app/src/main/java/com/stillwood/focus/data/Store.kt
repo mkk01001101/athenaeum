@@ -150,7 +150,17 @@ object Store {
                 prefs.edit().putString("sessions", JSONArray(merged.map { it.toJson() }).toString()).apply()
             }
         }
-        _coins.value = prefs.getInt("coins", 0)
+        deviceId = prefs.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().also {
+            prefs.edit().putString("deviceId", it).apply()
+        }
+        // Coins are a history of named entries (see [ledger]); older versions kept a single number, which becomes
+        // this device's opening balance.
+        _ledger.value = prefs.getString("ledger", null)?.let { parseLedger(it) } ?: run {
+            val start = prefs.getInt("coins", 0)
+            (if (start != 0) mapOf("base:$deviceId" to start) else emptyMap()).also { saveLedger(it) }
+        }
+        _coins.value = _ledger.value.values.sum()
+        _paidAch.value = prefs.getStringSet("achPaid", emptySet())!!.toSet()
         // drop ids of plants that are no longer in the catalogue (e.g. after the collection was replaced)
         val known = SpeciesCatalog.all.map { it.id }.toSet()
         // owned plants keep the order you got them in (starters first)
@@ -177,7 +187,7 @@ object Store {
         val fresh = MILESTONES.filter { it.hours <= hours && it.hours !in _claimed.value }
         if (fresh.isEmpty()) return fresh
         fresh.forEach { m ->
-            addCoins(m.coins)
+            addCoins("ms:${m.hours}", m.coins)
             m.speciesId?.let { _owned.value = _owned.value + it }
         }
         _claimed.value = _claimed.value + fresh.map { it.hours }
@@ -195,14 +205,37 @@ object Store {
     fun addSession(s: Session): List<Milestone> {
         _sessions.value = _sessions.value + s
         prefs.edit().putString("sessions", JSONArray(_sessions.value.map { it.toJson() }).toString()).apply()
-        if (s.coins > 0) addCoins(s.coins)
+        if (s.coins > 0) addCoins("s:${s.id}", s.coins)
         return checkMilestones()
     }
 
-    private fun addCoins(n: Int) {
-        _coins.value += n
-        prefs.edit().putInt("coins", _coins.value).apply()
+    /** This install's random id: names its opening coin balance and identifies it to a paired device. */
+    lateinit var deviceId: String
+        private set
+
+    /**
+     * Every coin change as a named entry: "s:<session>" earned, "buy:<plant>" spent, "ach:<id>", "ms:<hours>",
+     * "base:<device>" opening balance. The balance is their sum. Because each entry has a fixed name, two devices can
+     * merge their histories without paying anything twice.
+     */
+    private val _ledger = MutableStateFlow<Map<String, Int>>(emptyMap())
+    val ledger: StateFlow<Map<String, Int>> = _ledger
+
+    /** Adds a coin entry; an entry that already exists is left alone. */
+    private fun addCoins(key: String, n: Int) {
+        if (n == 0 || key in _ledger.value) return
+        _ledger.value = _ledger.value + (key to n)
+        saveLedger(_ledger.value)
+        _coins.value = _ledger.value.values.sum()
     }
+
+    private fun saveLedger(l: Map<String, Int>) {
+        prefs.edit().putString("ledger", JSONObject().apply { l.forEach { (k, v) -> put(k, v) } }.toString())
+            .putInt("coins", l.values.sum()).apply()
+    }
+
+    private fun parseLedger(s: String): Map<String, Int> =
+        JSONObject(s).let { o -> o.keys().asSequence().associateWith { o.getInt(it) } }
 
     private val _paidAch = MutableStateFlow<Set<String>>(emptySet())
     /** Achievements whose coins have been paid out (each pays once). */
@@ -210,12 +243,11 @@ object Store {
 
     /** Pays the reward for every achievement reached but not yet paid. Returns the ones just paid. */
     fun payAchievements(): List<Achievement> {
-        if (_paidAch.value.isEmpty()) _paidAch.value = prefs.getStringSet("achPaid", emptySet())!!.toSet()
         val fresh = Achievements.all(_sessions.value, _owned.value).filter { it.done && it.id !in _paidAch.value }
         if (fresh.isEmpty()) return fresh
         _paidAch.value = _paidAch.value + fresh.map { it.id }
         prefs.edit().putStringSet("achPaid", _paidAch.value).apply()
-        addCoins(fresh.sumOf { it.reward })
+        fresh.forEach { addCoins("ach:${it.id}", it.reward) }
         return fresh
     }
 
@@ -240,7 +272,7 @@ object Store {
     fun acquire(sp: Species): Boolean {
         when (val u = unlockState(sp)) {
             Unlock.Owned -> return true
-            is Unlock.Buy -> if (!u.affordable) return false else addCoins(-u.price)
+            is Unlock.Buy -> if (!u.affordable) return false else addCoins("buy:${sp.id}", -u.price)
             is Unlock.Milestone -> if (!u.reached) return false
             is Unlock.OutOfSeason -> return false
         }
@@ -249,6 +281,41 @@ object Store {
             .putString("ownedOrder", _owned.value.joinToString(",")).apply()
         payAchievements()
         return true
+    }
+
+    // ---- sync with a paired device ----
+
+    /** What this device shares with a paired device. */
+    fun syncSnapshot() = com.stillwood.focus.sync.SyncState(
+        _sessions.value, _ledger.value, _owned.value.toList(), _claimed.value, _paidAch.value,
+        _settings.value.tags, _settings.value.tagColors,
+    )
+
+    /** Merges a paired device's data into this one (nothing is removed) and returns what was new. */
+    fun applySync(remote: com.stillwood.focus.sync.SyncState): com.stillwood.focus.sync.SyncResult {
+        val before = syncSnapshot()
+        val m = com.stillwood.focus.sync.SyncMerge.merge(before, remote)
+        val known = SpeciesCatalog.all.map { it.id }.toSet()
+        _sessions.value = m.sessions
+        _ledger.value = m.ledger
+        _coins.value = m.ledger.values.sum()
+        _owned.value = LinkedHashSet<Int>().apply { addAll(m.owned.filter { it in known }); addAll(SpeciesCatalog.STARTERS) }
+        _claimed.value = m.milestones
+        _paidAch.value = m.achPaid
+        prefs.edit()
+            .putString("sessions", JSONArray(m.sessions.map { it.toJson() }).toString())
+            .putStringSet("owned", _owned.value.map { it.toString() }.toSet())
+            .putString("ownedOrder", _owned.value.joinToString(","))
+            .putStringSet("milestones", _claimed.value.map { it.toString() }.toSet())
+            .putStringSet("achPaid", _paidAch.value)
+            .apply()
+        saveLedger(m.ledger)
+        if (m.tags != _settings.value.tags || m.tagColors != _settings.value.tagColors)
+            updateSettings { it.copy(tags = m.tags, tagColors = m.tagColors) }
+        // the combined history may have reached new prizes (each pays once, on either device)
+        checkMilestones()
+        payAchievements()
+        return com.stillwood.focus.sync.SyncMerge.result(before, syncSnapshot())
     }
 
     // ---- settings ----

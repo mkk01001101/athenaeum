@@ -19,14 +19,22 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        com.stillwood.focus.sync.Sync.init(this)
         Notifs.createChannels(this)
         FocusEngine.restore(this)
         // achievements already reached before they paid coins are paid out now
         FocusEngine.announceAchievements(this)
         GuardService.sync(this)
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) = FocusEngine.onForeground(this@App)
-            override fun onStop(owner: LifecycleOwner) = FocusEngine.onBackground(this@App)
+            override fun onStart(owner: LifecycleOwner) {
+                FocusEngine.onForeground(this@App)
+                // while the app is open, the paired device can find and sync with it
+                com.stillwood.focus.sync.Sync.start()
+            }
+            override fun onStop(owner: LifecycleOwner) {
+                com.stillwood.focus.sync.Sync.stop()
+                FocusEngine.onBackground(this@App)
+            }
         })
     }
 }

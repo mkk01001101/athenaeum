@@ -59,6 +59,7 @@ fun SettingsScreen(onOpen: (Screen) -> Unit) {
         item { HubCard("🛡️  Focus rules", "Strict mode, grace period, allow list", "") { onOpen(Screen.RULES) } }
         item { HubCard("⏰  Time Guard", "Block tempting apps during scheduled windows", "") { onOpen(Screen.GUARD) } }
         item { HubCard("🏷️  Tags", "Study, Work, Reading… make your own", "") { onOpen(Screen.TAGS) } }
+        item { HubCard("🔄  Sync devices", "Keep your phone and tablet in step over Wi-Fi", "") { onOpen(Screen.SYNC) } }
     }
 }
 

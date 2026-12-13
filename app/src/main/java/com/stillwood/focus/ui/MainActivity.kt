@@ -89,6 +89,7 @@ enum class Screen(val title: String, val icon: ImageVector, val inMenu: Boolean 
     SETTINGS("Settings", Icons.Default.Settings),
     RULES("Focus rules", Icons.Default.Settings, inMenu = false, ownHeader = true),
     TAGS("Tags", Icons.Default.Settings, inMenu = false, ownHeader = true),
+    SYNC("Sync devices", Icons.Default.Refresh, inMenu = false),
 }
 
 /** A crescent moon for the Sleep tab (the core icon set has none). */
@@ -116,11 +117,18 @@ private fun SleepScreen() {
     }
 }
 
+/** Phones stay upright; tablets (smallest side 600dp or more) can turn either way. */
+fun android.app.Activity.lockPortraitOnPhones() {
+    if (resources.configuration.smallestScreenWidthDp < 600)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+}
+
 class MainActivity : ComponentActivity() {
     private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhones()
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -145,7 +153,7 @@ private fun Root() {
 
     // While a plant is growing, the rest of the app is off-limits — only the timer is shown.
     LaunchedEffect(locked) { if (locked) { screen = Screen.FOCUS; drawer.close() } }
-    val parent = when (screen) { Screen.RULES, Screen.TAGS -> Screen.SETTINGS; else -> Screen.FOCUS }
+    val parent = when (screen) { Screen.RULES, Screen.TAGS, Screen.SYNC -> Screen.SETTINGS; else -> Screen.FOCUS }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !drawer.isOpen && screen != Screen.FOCUS) { screen = parent }
     // While focusing, Back does nothing (leaving the app would wither the plant)
@@ -180,7 +188,8 @@ private fun Root() {
                         MenuButton(Modifier.align(Alignment.TopStart).padding(6.dp)) { scope.launch { drawer.open() } }
                         CoinPill(coins, Modifier.align(Alignment.TopEnd).padding(12.dp))
                     }
-                } else Column(Modifier.fillMaxSize()) {
+                } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                    // on a tablet, pages keep a comfortable reading width in the middle of the screen
                     if (!screen.ownHeader) SubHeader(screen.title) { screen = parent }
                     Box(Modifier.weight(1f)) {
                         when (screen) {
@@ -196,10 +205,11 @@ private fun Root() {
                             Screen.SETTINGS -> SettingsScreen(onOpen = { screen = it })
                             Screen.RULES -> RulesScreen(onBack = { screen = parent })
                             Screen.TAGS -> TagsScreen(onBack = { screen = parent })
+                            Screen.SYNC -> SyncScreen()
                             Screen.FOCUS -> Unit
                         }
                     }
-                }
+                } }
             }
         }
     }

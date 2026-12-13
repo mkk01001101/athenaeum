@@ -215,8 +215,7 @@ private fun IdleView() {
     }
     val purple = MaterialTheme.colorScheme.primary
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(64.dp)) // room for the menu button and coins
+    val tagAndTitle: @Composable () -> Unit = {
         // tag + session title, left-aligned under the menu button
         Column(Modifier.fillMaxWidth()) {
             Row(
@@ -232,12 +231,18 @@ private fun IdleView() {
                 modifier = Modifier.clickable { editingTitle = true }.padding(start = 4.dp, top = 2.dp, bottom = 4.dp, end = 12.dp),
             )
         }
-        Spacer(Modifier.weight(1f))
-        PlantStage(Modifier.fillMaxWidth(0.82f).aspectRatio(1f), onClick = { picking = true }, onPlaced = { StartIntro.bubble = it }) { m ->
-            // show the biggest stage this length will grow; the stopwatch starts from a sprout
-            StagePlant(sp, if (stopwatch) 1 else stagesFor(minutes), false, m, ground = false)
+    }
+    // the bubble fills the space it's given, up to a phone-like size so the plant art stays sharp on big screens
+    val bubble: @Composable (Modifier) -> Unit = { m ->
+        BoxWithConstraints(m, contentAlignment = Alignment.Center) {
+            val d = minOf(maxWidth * 0.82f, maxHeight * 0.96f, 440.dp)
+            PlantStage(Modifier.size(d), onClick = { picking = true }, onPlaced = { StartIntro.bubble = it }) { pm ->
+                // show the biggest stage this length will grow; the stopwatch starts from a sprout
+                StagePlant(sp, if (stopwatch) 1 else stagesFor(minutes), false, pm, ground = false)
+            }
         }
-        Spacer(Modifier.weight(1f))
+    }
+    val timeAndStart: @Composable () -> Unit = {
         // Swipe the time sideways: it floats up and the ruler ticks fade in; 1.5 s after you let go they fade out
         // and the time settles back down. The button dims while you're scrolling.
         var scrolling by remember { mutableStateOf(false) }
@@ -250,23 +255,50 @@ private fun IdleView() {
         val buttonAlpha by animateFloatAsState(if (scrolling) 0.45f else 1f, tween(200), label = "button")
         // the time is a little smaller while you're choosing, and grows back as it settles into place
         val timeScale by animateFloatAsState(if (ticksShown) 0.82f else 1f, tween(260), label = "timeScale")
-        Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.TopCenter) {
-            TimeRuler(minutes, MAX_MINUTES, { minutes = it }, Modifier.fillMaxSize(),
-                ticksAlpha = ticksAlpha, tickY = 0.82f, onScrolling = { scrolling = it }, onTap = { timerSheet = true })
-            Text("%02d:00".format(minutes), fontSize = 52.sp, fontWeight = FontWeight.Light, color = purple, letterSpacing = 5.sp,
-                modifier = Modifier.offset(y = lift).graphicsLayer { scaleX = timeScale; scaleY = timeScale })
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().height(110.dp), contentAlignment = Alignment.TopCenter) {
+                TimeRuler(minutes, MAX_MINUTES, { minutes = it }, Modifier.fillMaxSize(),
+                    ticksAlpha = ticksAlpha, tickY = 0.82f, onScrolling = { scrolling = it }, onTap = { timerSheet = true })
+                Text("%02d:00".format(minutes), fontSize = 52.sp, fontWeight = FontWeight.Light, color = purple, letterSpacing = 5.sp,
+                    modifier = Modifier.offset(y = lift).graphicsLayer { scaleX = timeScale; scaleY = timeScale })
+            }
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = {
+                    StartIntro.arm(if (stopwatch) 1 else stagesFor(minutes))
+                    FocusEngine.start(ctx, minutes, speciesId, tag, stopwatch, title)
+                },
+                modifier = Modifier.widthIn(max = 300.dp).fillMaxWidth(0.62f).height(54.dp).alpha(buttonAlpha),
+                shape = RoundedCornerShape(27.dp),
+            ) { Text("Start Focus", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
         }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = {
-                StartIntro.arm(if (stopwatch) 1 else stagesFor(minutes))
-                FocusEngine.start(ctx, minutes, speciesId, tag, stopwatch, title)
-            },
-            modifier = Modifier.fillMaxWidth(0.62f).height(54.dp).alpha(buttonAlpha),
-            shape = RoundedCornerShape(27.dp),
-        ) { Text("Start Focus", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+    }
+
+    if (wideLandscape()) {
+        // tablet on its side: the bubble on the left, everything else on the right
+        Row(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+            bubble(Modifier.weight(1f).fillMaxHeight().padding(top = 56.dp, bottom = 16.dp))
+            Column(Modifier.weight(1f).fillMaxHeight().padding(top = 64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.widthIn(max = 480.dp)) { tagAndTitle() }
+                Spacer(Modifier.weight(1f))
+                timeAndStart()
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    } else Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(64.dp)) // room for the menu button and coins
+        tagAndTitle()
+        bubble(Modifier.weight(1f).fillMaxWidth())
+        timeAndStart()
         Spacer(Modifier.height(28.dp))
     }
+}
+
+/** A tablet turned sideways (wide and not very tall), where screens lay out side by side. */
+@Composable
+fun wideLandscape(): Boolean {
+    val c = androidx.compose.ui.platform.LocalConfiguration.current
+    return c.screenWidthDp > c.screenHeightDp && c.smallestScreenWidthDp >= 600
 }
 
 @Composable
@@ -398,11 +430,13 @@ private fun RunningView(s: FocusState.Running) {
             val w = maxWidth
             val h = maxHeight
             val groundY = h * 0.56f
+            // the plant: about half the screen width on a phone, capped so it fits a sideways tablet and stays sharp
+            val plantSize = minOf(w * 0.56f, h * 0.48f, 300.dp)
             // a slightly darker purple disc under the plant that melts into the meadow at its edges
             Canvas(Modifier.fillMaxSize().alpha(e)) {
                 val cx = size.width / 2
                 val cy = groundY.toPx()
-                val rx = size.width * 0.36f
+                val rx = plantSize.toPx() * 0.64f
                 val ry = rx * 0.42f
                 withTransform({ scale(1f, ry / rx, Offset(cx, cy)) }) {
                     drawCircle(
@@ -415,7 +449,7 @@ private fun RunningView(s: FocusState.Running) {
                     )
                 }
             }
-            val p = w * 0.56f
+            val p = plantSize
             val density = androidx.compose.ui.platform.LocalDensity.current
             // where the plant box was in the home bubble (same layout as PlantStage), and where it ends up
             val toX = (w - p) / 2

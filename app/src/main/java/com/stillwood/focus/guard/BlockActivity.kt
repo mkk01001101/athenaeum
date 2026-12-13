@@ -1,5 +1,7 @@
 package com.stillwood.focus.guard
 
+import com.stillwood.focus.ui.lockPortraitOnPhones
+
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,6 +23,7 @@ import com.stillwood.focus.ui.StillwoodTheme
 class BlockActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lockPortraitOnPhones()
         val pkg = intent.getStringExtra(EXTRA_PKG) ?: ""
         val label = runCatching {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString()

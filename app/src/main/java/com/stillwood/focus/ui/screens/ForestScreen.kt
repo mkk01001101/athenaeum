@@ -123,7 +123,7 @@ fun TimelineScreen() {
 fun allTags(sessions: List<Session>, current: List<String>) = (current + sessions.map { it.tag }).distinct()
 
 @Composable
-private fun Forest(sleep: Boolean) {
+private fun ColumnScope.Forest(sleep: Boolean) {
     val all by Store.sessions.collectAsStateWithLifecycle()
     // the sleep tab shows only sleep sessions; the forest shows everything else
     val real = all.filter { Store.isSleep(it.tag) == sleep }
@@ -180,9 +180,14 @@ private fun Forest(sleep: Boolean) {
         Stat(fmtMin(minutes), if (sleep) "slept" else "focused")
     }
     val shownWeather = if (settings.weatherOn) weather else null
-    if (plants.size <= 400) ForestPlot(plants, shownWeather) else ForestGrid(plants)
-    if (inRange.isEmpty()) Text("Nothing planted here yet.", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // the board fills the width, but never more than the height left below the controls (a sideways tablet)
+    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.width(minOf(maxWidth, maxHeight * 1.1f))) {
+            if (plants.size <= 400) ForestPlot(plants, shownWeather) else ForestGrid(plants)
+            if (inRange.isEmpty()) Text("Nothing planted here yet.", Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }
 
 /** The tag pill (e.g. "Overview ▾"): tap to tick which tags to show. */
@@ -488,9 +493,10 @@ private fun Timeline() {
                         modifier = Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(50)).padding(horizontal = 22.dp, vertical = 6.dp))
                 }
             }
-            list.forEach { s ->
+            // keys include the position too, so two sessions with the same start time can't clash
+            list.forEachIndexed { i, s ->
                 val sp = SpeciesCatalog.byId(s.speciesId)
-                item(key = "e-${s.id}") {
+                item(key = "e-${s.id}-$day-$i") {
                     TimelineEvent(
                         time = timeFmt.format(Date(s.end)), line = line,
                         node = if (s.success) "🌳" else "🍂", nodeBg = if (s.success) Color(0xFFE9F6C8) else Color(0xFFEBDDD0),
@@ -498,7 +504,7 @@ private fun Timeline() {
                         else "Your ${sp.name} withered after ${fmtMin(s.focusedMin)}.",
                     ) { SessionCard(s, timeFmt) }
                 }
-                item(key = "s-${s.id}") {
+                item(key = "s-${s.id}-$day-$i") {
                     TimelineEvent(time = timeFmt.format(Date(s.start)), line = line, node = "⏳",
                         nodeBg = MaterialTheme.colorScheme.surface, text = "${sp.name} planted.", content = null)
                 }

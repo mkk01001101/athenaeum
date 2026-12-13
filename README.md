@@ -14,7 +14,10 @@ coins to spend on new species.
 - **Stats** by day, week, month or year, per tag; tap a bar to see that day's sessions.
 - **Sleep tab.** Sessions tagged "Sleep" get their own forest and stats and don't count toward focus totals,
   coins, prizes or achievements.
-- **Achievements** that pay coins.
+- **Achievements** that pay coins, from a first sprout up to 10,000 hours of focus.
+- **Device sync** between your phone and tablet over your own Wi-Fi: pair once with a 6-digit code, then they sync
+  whenever both are open. No account and no server; everything sent is encrypted.
+- **Tablet layouts** in portrait and landscape.
 - **Time Guard** to block distracting apps on a schedule, a mindful-break space and ambient soundscapes.
 - A live ongoing notification with the timer and your plant, and the focus screen shows over the lock screen.
 
@@ -38,6 +41,7 @@ repo; without it, they fall back to the debug key.
 - `focus/FocusService.kt`: the foreground service and its ongoing notification
 - `guard/`: Time Guard scheduled blocking and the block screen
 - `sound/Ambient.kt`: synthesised soundscapes
+- `sync/`: pairing, encrypted device-to-device sync and merging (`SyncProtocol.kt`, `SyncState.kt`, `Sync.kt`)
 - `weather/Weather.kt`: current weather from Open-Meteo (no API key needed)
 - `ui/`: Compose screens; plant sprites live in `res/drawable-nodpi/sp_<plant>_<stage>.webp`
 
