@@ -40,6 +40,12 @@ interface SyncSide {
     fun snapshot(): String
     /** Merges the other device's data in and returns this device's data afterwards. */
     fun merge(remote: String): String
+    /** Takes the other device's latest session news (LiveState JSON) and returns this device's own. */
+    fun live(remote: String): String = remote
+    /** The paired device just got in touch from [host], listening on [port]: worth remembering to reach it back. */
+    fun contacted(id: String, host: String, port: Int) {}
+    /** The port this device listens on, told to the other side so it can call back. */
+    val listenPort: Int get() = SyncProtocol.PORT
 }
 
 /**
@@ -79,14 +85,21 @@ object SyncProtocol {
 
     /** Exchanges data with the paired device at [host]:[port]. Returns what this device gained. */
     fun sync(host: String, port: Int, me: SyncSide, peer: SyncPeer, apply: (String) -> SyncResult): SyncResult =
+        exchange("sync", host, port, me, peer, me.snapshot(), apply)
+
+    /** Swaps the latest focus-session news with the paired device, so a running session shows on both. */
+    fun <T> live(host: String, port: Int, me: SyncSide, peer: SyncPeer, mine: String, apply: (String) -> T): T =
+        exchange("live", host, port, me, peer, mine, apply)
+
+    private fun <T> exchange(type: String, host: String, port: Int, me: SyncSide, peer: SyncPeer, mine: String, apply: (String) -> T): T =
         connect(host, port).use { sock ->
             val io = Frames(sock)
             val nonce = randomBytes(16)
-            io.writeJson(JSONObject().put("type", "sync").put("id", me.deviceId).put("nonce", b64(nonce)))
+            io.writeJson(JSONObject().put("type", type).put("id", me.deviceId).put("nonce", b64(nonce)).put("port", me.listenPort))
             val hello = io.readJson().also(::checkError)
             if (hello.getString("id") != peer.id) throw SyncException("Found a different device than the one you paired with.")
             val key = sessionKey(peer.secret, nonce + unb64(hello.getString("nonce")))
-            io.write(seal(key, me.snapshot().toByteArray()))
+            io.write(seal(key, mine.toByteArray()))
             val theirs = try { String(open(key, io.read())) } catch (e: Exception) { throw SyncException("The other device couldn't be verified. Try pairing again.") }
             apply(theirs)
         }
@@ -126,12 +139,15 @@ object SyncProtocol {
                 me.onPaired(SyncPeer(hello.getString("id"), hello.getString("name"), secret))
                 io.writeJson(JSONObject().put("ok", true))
             }
-            "sync" -> {
+            "sync", "live" -> {
                 val peer = me.peer(hello.getString("id")) ?: return io.writeJson(JSONObject().put("error", "not-paired"))
                 io.writeJson(JSONObject().put("id", me.deviceId).put("nonce", b64(nonce)))
                 val key = sessionKey(peer.secret, theirNonce + nonce)
                 val theirs = String(open(key, io.read()))
-                io.write(seal(key, me.merge(theirs).toByteArray()))
+                // they proved they're the paired device: remember where they are, so news can go straight back
+                sock.inetAddress?.hostAddress?.let { me.contacted(peer.id, it, hello.optInt("port", PORT)) }
+                val reply = if (hello.getString("type") == "sync") me.merge(theirs) else me.live(theirs)
+                io.write(seal(key, reply.toByteArray()))
             }
             else -> io.writeJson(JSONObject().put("error", "unknown"))
         }

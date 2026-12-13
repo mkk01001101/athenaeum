@@ -252,6 +252,21 @@ fun RulesScreen(onBack: () -> Unit) {
         SubHeader("Focus rules", onBack)
         LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
+                val withers = com.stillwood.focus.focus.FocusEngine.withersOnLeave(ctx)
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Plant withers if I leave the app", fontWeight = FontWeight.SemiBold)
+                            Text("Just for this device. On by default on phones, off on tablets, so a tablet can sit beside you " +
+                                "showing the timer while you use other apps. A session shared with your other device still " +
+                                "withers if you leave it there and that device has this on.",
+                                fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(withers, { v -> Store.updateSettings { it.copy(witherOnLeave = v) } })
+                    }
+                }
+            }
+            if (com.stillwood.focus.focus.FocusEngine.withersOnLeave(ctx)) item {
                 Card(Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -263,7 +278,7 @@ fun RulesScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            if (!s.strictMode) item {
+            if (!s.strictMode && com.stillwood.focus.focus.FocusEngine.withersOnLeave(ctx)) item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp)) {
                         Text("Grace period: ${s.graceSeconds}s", fontWeight = FontWeight.SemiBold)

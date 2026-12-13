@@ -64,6 +64,75 @@ object Sync {
             peer = prefs.getString("peer", null)?.let { runCatching { SyncPeer.fromJson(it) }.getOrNull() },
             lastSync = prefs.getLong("lastSync", 0),
         )
+        live = prefs.getString("live", null)?.let { runCatching { LiveRules.fromJson(it) }.getOrNull() } ?: LiveState.NONE
+        // anything you do to a session here goes straight to the paired device
+        com.stillwood.focus.focus.FocusEngine.onLocalChange = { l -> saveLive(l); pushLive() }
+        // tag changes (order, names, colours) go across straight away
+        Store.onTagsChanged = { syncQuietly() }
+    }
+
+    // ---- live sessions: a session running on one device shows on the other ----
+
+    /** The latest session news this device has acted on (its own or the other device's). */
+    private var live = LiveState.NONE
+
+    private fun saveLive(l: LiveState) {
+        live = l
+        prefs.edit().putString("live", LiveRules.toJson(l)).apply()
+    }
+
+    /** Acts on the other device's latest session news. Runs on the main thread. */
+    private fun applyLive(json: String) {
+        val r = runCatching { LiveRules.fromJson(json) }.getOrNull() ?: return
+        val engine = com.stillwood.focus.focus.FocusEngine
+        when (val act = LiveRules.decide(live.rev, engine.runningStart, r)) {
+            LiveAction.Ignore -> return
+            is LiveAction.Show -> engine.showRemote(app, act.a)
+            is LiveAction.End -> engine.endRemote(app, act.records, act.withered, act.reason)
+            is LiveAction.Save -> engine.saveRemote(act.records)
+        }
+        saveLive(r)
+    }
+
+    /** Where the paired device was last reached: found on the network, or typed in by hand. */
+    /** Every address the paired device might be at: where it was just seen on the network, then the last one that worked. */
+    private fun peerAddresses(): List<Pair<String, Int>> {
+        val peer = _ui.value.peer ?: return emptyList()
+        val seen = _ui.value.nearby.filter { it.id == peer.id }.map { it.host to it.port }
+        val worked = prefs.getString("peerHost", null)?.let { listOf(it to prefs.getInt("peerPort", SyncProtocol.PORT)) } ?: emptyList()
+        return (seen + worked).distinct()
+    }
+
+    /** Tries each address in turn (on this background thread); the one that answers is remembered for next time. */
+    private fun <T> reachPeer(f: (String, Int) -> T): T {
+        val all = peerAddresses()
+        if (all.isEmpty()) throw SyncException("Can't find your other device yet. Open Athenaeum on it, on the same Wi-Fi.")
+        var last: Exception? = null
+        for ((h, p) in all) {
+            try { return f(h, p).also { rememberAddress(h, p) } } catch (e: SyncException) { throw e } catch (e: Exception) { last = e }
+        }
+        throw last!!
+    }
+
+    private fun rememberAddress(host: String, port: Int) = prefs.edit().putString("peerHost", host).putInt("peerPort", port).apply()
+
+    /** Swaps session news with the paired device now (quietly: it may simply be closed or away). */
+    fun pushLive() {
+        val peer = _ui.value.peer ?: return
+        if (peerAddresses().isEmpty()) return
+        val mine = LiveRules.toJson(live)
+        io.execute {
+            runCatching { reachPeer { h, p -> SyncProtocol.live(h, p, side, peer, mine) { reply -> onMain { applyLive(reply) } } } }
+        }
+    }
+
+    /** While the app is open, check in with the paired device every few seconds in case a message was missed. */
+    private val poll = object : Runnable {
+        override fun run() {
+            if (server == null) return
+            pushLive()
+            main.postDelayed(this, 10_000)
+        }
     }
 
     private fun update(f: (SyncUi) -> SyncUi) { _ui.value = f(_ui.value) }
@@ -88,6 +157,13 @@ object Sync {
             val r = Store.applySync(SyncMerge.fromJson(remote))
             synced(r)
             SyncMerge.toJson(Store.syncSnapshot())
+        }
+        override fun live(remote: String) = onMain { applyLive(remote); LiveRules.toJson(live) }
+        override val listenPort get() = server?.port ?: SyncProtocol.PORT
+        override fun contacted(id: String, host: String, port: Int) {
+            // a loopback address means a test bridge, not somewhere we can call back
+            val a = runCatching { java.net.InetAddress.getByName(host) }.getOrNull()
+            if (a != null && !a.isLoopbackAddress) rememberAddress(host, port)
         }
     }
 
@@ -142,10 +218,13 @@ object Sync {
             }
             override fun onServiceLost(i: NsdServiceInfo) {}
         }.also { runCatching { m.discoverServices(TYPE, NsdManager.PROTOCOL_DNS_SD, it) } }
+        main.postDelayed(poll, 1_500)
     }
 
-    /** Called when the app goes to the background. */
+    /** Called when the app goes to the background. While a session runs, keep listening so it stays in step. */
     fun stop() {
+        if (com.stillwood.focus.focus.FocusEngine.runningStart != null) return
+        main.removeCallbacks(poll)
         nsd?.let { m ->
             registration?.let { runCatching { m.unregisterService(it) } }
             discovery?.let { runCatching { m.stopServiceDiscovery(it) } }
@@ -188,10 +267,11 @@ object Sync {
     private fun found(n: Nearby) {
         update { u -> u.copy(nearby = u.nearby.filter { it.id != n.id } + n) }
         val peer = _ui.value.peer ?: return
+        if (n.id == peer.id) pushLive()
         // both apps are open: sync once. Only one side starts it, so they don't both sync at the same moment.
         if (n.id == peer.id && !autoSynced && Store.deviceId < peer.id) {
             autoSynced = true
-            syncWith(n.host, n.port)
+            syncNow()
         }
     }
 
@@ -211,6 +291,7 @@ object Sync {
         io.execute {
             try {
                 val peer = SyncProtocol.pair(host, port, code, side)
+                rememberAddress(host, port)
                 main.post { savePeer(peer); update { it.copy(status = "Paired with ${peer.name}. Syncing…") } }
                 runSync(host, port, peer)
             } catch (e: Exception) {
@@ -219,16 +300,26 @@ object Sync {
         }
     }
 
-    fun unpair() { savePeer(null); update { it.copy(status = "Unpaired.", lastSync = 0) }; prefs.edit().remove("lastSync").apply() }
+    fun unpair() { savePeer(null); update { it.copy(status = "Unpaired.", lastSync = 0) }; prefs.edit().remove("lastSync").remove("peerHost").remove("peerPort").apply() }
 
     // ---- syncing ----
 
     /** Syncs with the paired device if it's been found on the network (both apps open). */
     fun syncNow() {
         val peer = _ui.value.peer ?: return
-        val n = _ui.value.nearby.firstOrNull { it.id == peer.id }
-        if (n == null) update { it.copy(status = "Can't find ${peer.name}. Open Athenaeum on it and make sure both are on the same Wi-Fi.") }
-        else syncWith(n.host, n.port)
+        if (peerAddresses().isEmpty()) { update { it.copy(status = "Can't find ${peer.name}. Open Athenaeum on it and make sure both are on the same Wi-Fi.") }; return }
+        update { it.copy(busy = true, status = "Syncing with ${peer.name}…") }
+        io.execute {
+            try { reachPeer { h, p -> runSync(h, p, peer, rethrow = true) } }
+            catch (e: Exception) { main.post { update { it.copy(busy = false, status = message(e)) } } }
+        }
+    }
+
+    /** A sync in the background with no "Syncing…" message: just the result if anything came across. */
+    fun syncQuietly() {
+        val peer = _ui.value.peer ?: return
+        if (peerAddresses().isEmpty()) return
+        io.execute { runCatching { reachPeer { h, p -> runSync(h, p, peer, rethrow = true) } } }
     }
 
     fun syncWith(host: String, port: Int) {
@@ -237,10 +328,13 @@ object Sync {
         io.execute { runSync(host, port, peer) }
     }
 
-    private fun runSync(host: String, port: Int, peer: SyncPeer) {
+    private fun runSync(host: String, port: Int, peer: SyncPeer, rethrow: Boolean = false) {
         try {
             SyncProtocol.sync(host, port, side, peer) { remote -> onMain { Store.applySync(SyncMerge.fromJson(remote)).also(::synced) } }
+            rememberAddress(host, port)
+            pushLive()
         } catch (e: Exception) {
+            if (rethrow) throw e
             main.post { update { it.copy(busy = false, status = message(e)) } }
         }
     }

@@ -33,6 +33,45 @@ object FocusEngine {
     val state: StateFlow<FocusState> = _state
 
     private val running get() = (_state.value as? FocusState.Running)?.a
+    /** Start time of the session running here, if any (it identifies the session on both paired devices). */
+    val runningStart: Long? get() = running?.start
+
+    /** Told about everything you do to a session on this device, so a paired device can show the same (see Sync). */
+    var onLocalChange: ((com.stillwood.focus.sync.LiveState) -> Unit)? = null
+
+    private fun publish(startId: Long, a: ActiveSession?, records: List<Session> = emptyList(), withered: Boolean = false, reason: String = "") {
+        onLocalChange?.invoke(com.stillwood.focus.sync.LiveState(
+            System.currentTimeMillis(), Store.deviceId, startId, a?.copy(leftAt = null), records, withered, reason))
+    }
+
+    // ---- sessions shown from the paired device (these don't announce anything back) ----
+
+    /** Shows the running session from the other device here, or brings ours up to date with it (paused, resumed…). */
+    fun showRemote(ctx: Context, a: ActiveSession) {
+        val cur = running
+        val shown = if (cur != null && cur.start == a.start) a.copy(leftAt = cur.leftAt) else a
+        Store.saveActive(shown)
+        _state.value = FocusState.Running(shown)
+        FocusService.start(ctx)
+    }
+
+    /** The session showing here ended on the other device: save exactly what it saved and show the result. */
+    fun endRemote(ctx: Context, records: List<Session>, withered: Boolean, reason: String) {
+        running ?: return
+        val prizes = saveRemote(records)
+        announceAchievements(ctx)
+        Store.saveActive(null)
+        val last = records.lastOrNull() ?: run { _state.value = FocusState.Idle; return }
+        // the plants to show: each 3-hour block of a healthy record, then the withered one
+        val shown = records.flatMap { r ->
+            if (!r.success) listOf(r) else r.blocks.mapIndexed { i, m -> r.copy(id = r.id + i, plannedMin = m, coins = if (i == 0) r.coins else 0) }
+        }
+        _state.value = FocusState.Done(last, if (withered) "On your other device: $reason" else "", prizes, shown)
+    }
+
+    /** Saves sessions that ended on the other device (each once). */
+    fun saveRemote(records: List<Session>): List<Milestone> =
+        records.filter { r -> Store.sessions.value.none { it.id == r.id } }.flatMap { Store.addSession(it) }
 
     fun restore(ctx: Context) {
         val a = Store.loadActive() ?: return
@@ -71,6 +110,7 @@ object FocusEngine {
         }
         _state.value = FocusState.Running(a)
         FocusService.start(ctx)
+        publish(a.start, a)
     }
 
     fun canCancel(): Boolean = running?.let { it.elapsedMs() < CANCEL_WINDOW_MS } ?: false
@@ -82,7 +122,9 @@ object FocusEngine {
     fun pause() {
         val a = running ?: return
         if (a.pausedAt != null) return
-        update(a.copy(pausedAt = System.currentTimeMillis(), leftAt = null))
+        val p = a.copy(pausedAt = System.currentTimeMillis(), leftAt = null)
+        update(p)
+        publish(a.start, p)
     }
 
     /** Resumes a paused session; a countdown's end moves later by however long the pause lasted. */
@@ -90,12 +132,16 @@ object FocusEngine {
         val a = running ?: return
         val p = a.pausedAt ?: return
         val d = System.currentTimeMillis() - p
-        update(a.copy(pausedAt = null, pausedMs = a.pausedMs + d, endAt = a.endAt + d, leftAt = null))
+        val r = a.copy(pausedAt = null, pausedMs = a.pausedMs + d, endAt = a.endAt + d, leftAt = null)
+        update(r)
+        publish(a.start, r)
     }
 
     fun cancel() {
+        val a = running
         Store.saveActive(null)
         _state.value = FocusState.Idle
+        a?.let { publish(it.start, null) }
     }
 
     fun giveUp(ctx: Context) = wither(ctx, "You gave up on this one.")
@@ -122,8 +168,13 @@ object FocusEngine {
         return !pm.isInteractive || km.isKeyguardLocked
     }
 
+    /** Tablets (smallest side 600dp or more) let you leave the app without the plant withering, unless you say so. */
+    fun withersOnLeave(ctx: Context): Boolean =
+        Store.settings.value.witherOnLeave ?: (ctx.resources.configuration.smallestScreenWidthDp < 600)
+
     fun onBackground(ctx: Context) {
         val a = running ?: return
+        if (!withersOnLeave(ctx)) return
         if (a.leftAt != null || a.pausedAt != null) return
         // Turning the screen off is exactly what we want — it doesn't count as leaving.
         val leftAt = System.currentTimeMillis()
@@ -203,6 +254,7 @@ object FocusEngine {
         announceAchievements(ctx)
         Store.saveActive(null)
         _state.value = FocusState.Done(record, "", prizes, sessions)
+        publish(a.start, null, listOf(record))
         val sp = SpeciesCatalog.byId(a.speciesId)
         val coins = sessions.sumOf { it.coins }
         val what = if (sessions.size == 1) "Your ${sp.name} grew to stage ${sessions[0].stages} 🌳" else "You grew ${sessions.size} ${sp.name} plants 🌳"
@@ -233,6 +285,7 @@ object FocusEngine {
         announceAchievements(ctx)
         Store.saveActive(null)
         _state.value = FocusState.Done(lost, reason, prizes, kept + lost)
+        publish(a.start, null, listOfNotNull(keptRecord, lost), withered = true, reason = reason)
         val sp = SpeciesCatalog.byId(a.speciesId)
         Notifs.alert(ctx, "Your ${sp.name} withered", if (full > 0) "$reason You keep the $full ancient one${if (full == 1) "" else "s"} you'd already grown." else reason)
     }

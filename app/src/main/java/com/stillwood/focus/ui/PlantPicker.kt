@@ -58,7 +58,7 @@ private val TITLES = mapOf(
     "Digital" to ("Digital Plants" to "Neon, pixels, circuits and holograms"),
     "Textile" to ("Textile Plants" to "Yarn, crochet, patchwork and buttons"),
     "Prism" to ("Prism Plants" to "Rainbows, mirrors, kaleidoscopes and mirages"),
-    "Cosmic" to ("Cosmic Plants" to "Gyroscopes, orbits, black holes and floating stones"),
+    "Cosmic" to ("Cosmic Plants" to "Gyroscopes, orbits and floating stones"),
     "Scholar" to ("Scholar Plants" to "Ink, quills, parchment and old books"),
     "Cat plants" to ("Cat Plants" to "Every one comes with a sleepy cat or two"),
     "Celestial" to ("Celestial Plants" to "Starlight, moonbeams and galaxies"),

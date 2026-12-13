@@ -14,9 +14,13 @@ coins to spend on new species.
 - **Stats** by day, week, month or year, per tag; tap a bar to see that day's sessions.
 - **Sleep tab.** Sessions tagged "Sleep" get their own forest and stats and don't count toward focus totals,
   coins, prizes or achievements.
+- **Tags** you can reorder by holding and dragging.
 - **Achievements** that pay coins, from a first sprout up to 10,000 hours of focus.
 - **Device sync** between your phone and tablet over your own Wi-Fi: pair once with a 6-digit code, then they sync
-  whenever both are open. No account and no server; everything sent is encrypted.
+  whenever both are open. No account and no server; everything sent is encrypted. A session started on one shows
+  live on the other, and tags (including their order) stay the same on both.
+- **Per-device leave rule:** on a phone, leaving the app withers your plant; on a tablet it doesn't (both can be
+  changed in Focus rules).
 - **Tablet layouts** in portrait and landscape.
 - **Time Guard** to block distracting apps on a schedule, a mindful-break space and ambient soundscapes.
 - A live ongoing notification with the timer and your plant, and the focus screen shows over the lock screen.

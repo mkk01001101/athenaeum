@@ -46,9 +46,75 @@ class SyncTest {
         assertEquals(a2, SyncMerge.merge(a2, b))
     }
 
+    @Test fun tagsMergeByLatestAction() {
+        // the phone made tags long ago (stamped as old), including one with no sessions yet
+        val phone = state(session(1, tag = "MAT291")).copy(tags = listOf("MAT291", "ECE241", "Sleep"),
+            tagColors = mapOf("MAT291" to 1L, "ECE241" to 2L), tagAdded = mapOf("MAT291" to 1L, "ECE241" to 1L, "Sleep" to 1L))
+        // a fresh tablet: untouched defaults, one used for a session
+        val tablet = state(session(2, tag = "Study")).copy(tags = listOf("Study", "Work", "Exercise"), tagColors = mapOf("Study" to 9L))
+        val onTablet = SyncMerge.merge(tablet, phone)
+        // the tablet's untouched defaults give way; the one it used stays
+        assertEquals(listOf("MAT291", "ECE241", "Sleep", "Study"), onTablet.tags)
+        val onPhone = SyncMerge.merge(phone, tablet)
+        // untouched defaults don't spread; the used one does
+        assertEquals(listOf("MAT291", "ECE241", "Sleep", "Study"), onPhone.tags)
+
+        // deleting a tag on one device removes it from the other at the next sync
+        val deleted = onPhone.copy(tags = onPhone.tags - "ECE241", tagDeleted = mapOf("ECE241" to 500L))
+        assertEquals(false, "ECE241" in SyncMerge.merge(onTablet, deleted).tags)
+        // …but adding it again later wins over the old deletion
+        val readded = deleted.copy(tags = deleted.tags + "ECE241", tagAdded = deleted.tagAdded + ("ECE241" to 900L))
+        assertEquals(true, "ECE241" in SyncMerge.merge(onTablet, readded).tags)
+        // the order from whichever device reordered last wins
+        val reordered = onPhone.copy(tags = listOf("Sleep", "Study", "ECE241", "MAT291"), tagOrderAt = 2000L)
+        assertEquals(listOf("Sleep", "Study", "ECE241", "MAT291"), SyncMerge.merge(onTablet, reordered).tags)
+        // with no hand-made order on either side, both devices still end up in the same order
+        assertEquals(SyncMerge.merge(onTablet, onPhone).tags, SyncMerge.merge(onPhone, onTablet).tags)
+        // a recolour travels with the newer edit
+        val recoloured = onPhone.copy(tagColors = onPhone.tagColors + ("MAT291" to 77L), tagAdded = onPhone.tagAdded + ("MAT291" to 1000L))
+        assertEquals(77L, SyncMerge.merge(onTablet, recoloured).tagColors["MAT291"])
+    }
+
+    private val running = com.stillwood.focus.data.ActiveSession(1000L, 1000L + 25 * 60_000, 25, 500, "Study")
+
+    @Test fun liveRules() {
+        val started = LiveState(10, "phone", 1000L, running)
+        // nothing running here: show the other device's session
+        assertEquals(LiveAction.Show(running), LiveRules.decide(0, null, started))
+        // old news is ignored
+        assertEquals(LiveAction.Ignore, LiveRules.decide(10, null, started))
+        // a different session of our own keeps running
+        assertEquals(LiveAction.Ignore, LiveRules.decide(0, 2000L, started))
+        // it ended there: end it here with exactly what was saved
+        val rec = session(1000L)
+        assertEquals(LiveAction.End(listOf(rec), true, "left"), LiveRules.decide(10, 1000L, LiveState(11, "phone", 1000L, null, listOf(rec), true, "left")))
+        // ended there and we never showed it: just keep the record
+        assertEquals(LiveAction.Save(listOf(rec)), LiveRules.decide(10, null, LiveState(11, "phone", 1000L, null, listOf(rec))))
+        // json round trip keeps everything (except the device-only "left the app" time)
+        val l = LiveState(12, "tab", 1000L, running.copy(pausedAt = 5000L, pausedMs = 300L), listOf(rec), false, "x")
+        assertEquals(l, LiveRules.fromJson(LiveRules.toJson(l)))
+    }
+
+    @Test fun liveOverTheNetwork() {
+        val tabletNews = mutableListOf<String>()
+        val phone = object : SyncSide by Device("phone", state(), code = "123456") {
+            override fun live(remote: String): String { tabletNews += remote; return LiveRules.toJson(LiveState(5, "phone", 1000L, running)) }
+        }
+        val tablet = Device("tablet", state())
+        val server = SyncServer(phone, port = 0)
+        try {
+            val peer = SyncProtocol.pair("127.0.0.1", server.port, "123456", tablet)
+            // phone's onPaired went to the delegate; make the delegate know the tablet so the live call is allowed
+            val reply = SyncProtocol.live("127.0.0.1", server.port, tablet, peer, LiveRules.toJson(LiveState.NONE)) { LiveRules.fromJson(it) }
+            assertEquals(running, reply.active)
+            assertEquals(1, tabletNews.size)
+        } finally { server.stop() }
+    }
+
     @Test fun jsonRoundTrip() {
         val s = state(session(5, tag = "Sleep"), ledger = mapOf("base:x" to 1, "buy:2" to -3)).copy(
-            milestones = setOf(10), achPaid = setOf("h4"), tags = listOf("Study", "Sleep"), tagColors = mapOf("Sleep" to 0xFF123456L))
+            milestones = setOf(10), achPaid = setOf("h4"), tags = listOf("Study", "Sleep"), tagColors = mapOf("Sleep" to 0xFF123456L),
+            tagAdded = mapOf("Sleep" to 5L), tagDeleted = mapOf("Old" to 6L))
         assertEquals(s, SyncMerge.fromJson(SyncMerge.toJson(s)))
     }
 

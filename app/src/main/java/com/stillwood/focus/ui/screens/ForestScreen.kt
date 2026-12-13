@@ -216,7 +216,7 @@ private fun TagFilterDialog(tags: List<String>, initial: Set<String>, onConfirm:
     val all = sel.size == tags.size
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss,
         properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxWidth(0.8f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surface)
+        Column(Modifier.fillMaxWidth(0.8f).imePadding().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 16.dp, vertical = 14.dp)) {
             Box(Modifier.fillMaxWidth()) {
                 Text("Tags", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.Center))

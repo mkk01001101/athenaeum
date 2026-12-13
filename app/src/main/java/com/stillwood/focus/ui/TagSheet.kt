@@ -20,6 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -39,7 +43,7 @@ fun TagDot(tag: String, size: Int = 12) {
 
 /**
  * The list of tags as glassy pills: tap a pill to pick it ([selected] gets a white outline), the pencil to edit
- * name/colour or delete, and "+ New tag" at the bottom.
+ * name/colour or delete, hold and drag a pill to move it, and "+ New tag" at the bottom.
  */
 @Composable
 fun TagList(selected: String?, onPick: ((String) -> Unit)?, modifier: Modifier = Modifier) {
@@ -47,11 +51,44 @@ fun TagList(selected: String?, onPick: ((String) -> Unit)?, modifier: Modifier =
     var editing by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
 
+    // the order while dragging; saved when you let go
+    var order by remember(settings.tags) { mutableStateOf(settings.tags) }
+    var dragging by remember { mutableStateOf<String?>(null) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { (60.dp + 12.dp).toPx() }
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        settings.tags.forEach { t ->
+        order.forEach { t -> key(t) {
             val sel = t == selected
+            val lifted = dragging == t
             Row(
-                Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(30.dp))
+                Modifier.fillMaxWidth().height(60.dp)
+                    .zIndex(if (lifted) 1f else 0f)
+                    .graphicsLayer {
+                        translationY = if (lifted) dragY else 0f
+                        val sc = if (lifted) 1.04f else 1f; scaleX = sc; scaleY = sc
+                        shadowElevation = if (lifted) 12f else 0f
+                        shape = RoundedCornerShape(30.dp); clip = true
+                    }
+                    .pointerInput(t) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragging = t; dragY = 0f; haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
+                            onDragEnd = { dragging = null; dragY = 0f; if (order != settings.tags) Store.reorderTags(order) },
+                            onDragCancel = { dragging = null; dragY = 0f; order = settings.tags },
+                        ) { change, amount ->
+                            change.consume()
+                            dragY += amount.y
+                            // past halfway to a neighbour: swap places with it
+                            val i = order.indexOf(t)
+                            if (dragY > rowPx / 2 && i < order.lastIndex) {
+                                order = order.toMutableList().apply { add(i + 1, removeAt(i)) }; dragY -= rowPx
+                            } else if (dragY < -rowPx / 2 && i > 0) {
+                                order = order.toMutableList().apply { add(i - 1, removeAt(i)) }; dragY += rowPx
+                            }
+                        }
+                    }
+                    .clip(RoundedCornerShape(30.dp))
                     .background(Color.White.copy(alpha = if (sel) 0.5f else 0.28f))
                     .border(if (sel) 2.5.dp else 1.dp, Color.White.copy(alpha = if (sel) 1f else 0.55f), RoundedCornerShape(30.dp))
                     .then(if (onPick != null) Modifier.clickable { onPick(t) } else Modifier)
@@ -65,7 +102,9 @@ fun TagList(selected: String?, onPick: ((String) -> Unit)?, modifier: Modifier =
                     Icon(Icons.Default.Edit, "Edit $t", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
+        } }
+        if (order.size > 1) Text("Hold a tag and drag to reorder", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
         TextButton(onClick = { creating = true }, Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp)) {
             Icon(Icons.Default.Add, null, tint = MaterialTheme.colorScheme.onSurface)
             Text("  New tag", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)

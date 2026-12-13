@@ -188,7 +188,8 @@ private fun Root() {
                         MenuButton(Modifier.align(Alignment.TopStart).padding(6.dp)) { scope.launch { drawer.open() } }
                         CoinPill(coins, Modifier.align(Alignment.TopEnd).padding(12.dp))
                     }
-                } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                } else Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) { Column(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                    // pages shrink above the keyboard, so the box you're typing in scrolls into view
                     // on a tablet, pages keep a comfortable reading width in the middle of the screen
                     if (!screen.ownHeader) SubHeader(screen.title) { screen = parent }
                     Box(Modifier.weight(1f)) {

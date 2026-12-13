@@ -25,7 +25,7 @@ val MILESTONES = listOf(
     Milestone(10, 500, null, "Dedicated Sprout"),
     Milestone(25, 1_000, null, "Grove Tender"),
     Milestone(50, 2_000, 204, "Comet Sprout"),
-    Milestone(100, 5_000, 201, "Moonbeam Willow"),
+    Milestone(100, 5_000, 892, "Singularity Bloom"),
     Milestone(200, 10_000, 406, "Phoenix Fern"),
 )
 
@@ -245,7 +245,6 @@ private val ENTRIES = listOf(
     // cosmic
     Entry(890, "Gyro Sprout", T, COSMIC, 1000, 0xFFC8A860),
     Entry(891, "Orbital Vine", S, COSMIC, 950, 0xFF6AA05A),
-    Entry(892, "Singularity Bloom", T, COSMIC, 1200, 0xFF4A3A6A),
     Entry(893, "Float-Stone Willow", T, COSMIC, 1050, 0xFF7A9A8A),
     // scholar
     Entry(900, "Inkwell Sprout", T, SCHOLAR, 950, 0xFF2A2A3A),
@@ -266,6 +265,7 @@ private val ENTRIES = listOf(
     Entry(203, "Solar Sunflower", F, CELESTIAL, 1000, 0xFFF2C84B),
     Entry(205, "Cosmic Clover", S, CELESTIAL, 800, 0xFF5A6AE0),
     Entry(206, "Astral Tree", T, CELESTIAL, 1300, 0xFF6A5AD8),
+    Entry(201, "Moonbeam Willow", T, CELESTIAL, 1200, 0xFFB8C8F0),
     // fantastical & magic
     Entry(300, "Crystal Bloom", F, MAGIC, 1000, 0xFFB8C8F8),
     Entry(301, "Clockwork Fern", S, MAGIC, 1100, 0xFFC8963A),
@@ -295,7 +295,7 @@ private val ENTRIES = listOf(
 /** Prizes for total focus hours (see [MILESTONES]), in unlock order. */
 private val LEGENDARY = listOf(
     Entry(204, "Comet Sprout", T, "Legendary", 0, 0xFF8AD8F8),
-    Entry(201, "Moonbeam Willow", T, "Legendary", 0, 0xFFB8C8F0),
+    Entry(892, "Singularity Bloom", T, "Legendary", 0, 0xFF4A3A6A),
     Entry(406, "Phoenix Fern", S, "Legendary", 0, 0xFFFF8A3A),
 )
 

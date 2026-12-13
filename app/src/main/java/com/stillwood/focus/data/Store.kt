@@ -95,6 +95,13 @@ data class Settings(
     val tagColors: Map<String, Long> = DEFAULT_TAG_COLORS,
     /** Tags the forest shows; null = every tag ("Overview"). */
     val forestTags: Set<String>? = null,
+    /** Whether leaving the app withers the plant on this device; null = the default (yes on phones, no on tablets). */
+    val witherOnLeave: Boolean? = null,
+    /** When each tag was last added or edited, and when deleted (for syncing: the latest action wins). */
+    val tagAdded: Map<String, Long> = emptyMap(),
+    val tagDeleted: Map<String, Long> = emptyMap(),
+    /** When the tag order was last changed by hand (for syncing: the newer order wins). */
+    val tagOrderAt: Long = 0,
 )
 
 val TAG_PALETTE = listOf(
@@ -172,6 +179,11 @@ object Store {
             addAll(SpeciesCatalog.STARTERS)
         }
         _settings.value = runCatching { parseSettings(prefs.getString("settings", null)) }.getOrDefault(Settings())
+        // tags from before sync knew about them count as added long ago: they sync, but any deletion beats them
+        if (prefs.contains("settings") && !prefs.getBoolean("tagsStamped", false)) {
+            updateSettings { s -> s.copy(tagAdded = s.tags.associateWith { 1L } + s.tagAdded) }
+            prefs.edit().putBoolean("tagsStamped", true).apply()
+        }
         _claimed.value = prefs.getStringSet("milestones", null)?.mapNotNull { it.toIntOrNull() }?.toSet() ?: emptySet()
         checkMilestones()
     }
@@ -288,7 +300,8 @@ object Store {
     /** What this device shares with a paired device. */
     fun syncSnapshot() = com.stillwood.focus.sync.SyncState(
         _sessions.value, _ledger.value, _owned.value.toList(), _claimed.value, _paidAch.value,
-        _settings.value.tags, _settings.value.tagColors,
+        _settings.value.tags, _settings.value.tagColors, _settings.value.tagAdded, _settings.value.tagDeleted,
+        _settings.value.tagOrderAt,
     )
 
     /** Merges a paired device's data into this one (nothing is removed) and returns what was new. */
@@ -310,8 +323,14 @@ object Store {
             .putStringSet("achPaid", _paidAch.value)
             .apply()
         saveLedger(m.ledger)
-        if (m.tags != _settings.value.tags || m.tagColors != _settings.value.tagColors)
-            updateSettings { it.copy(tags = m.tags, tagColors = m.tagColors) }
+        if (m.tags != _settings.value.tags || m.tagColors != _settings.value.tagColors ||
+            m.tagAdded != _settings.value.tagAdded || m.tagDeleted != _settings.value.tagDeleted || m.tagOrderAt != _settings.value.tagOrderAt)
+            updateSettings {
+                // never leave the list empty or the last-used tag pointing at a deleted one
+                val tags = m.tags.ifEmpty { it.tags }
+                it.copy(tags = tags, tagColors = m.tagColors, tagAdded = m.tagAdded, tagDeleted = m.tagDeleted, tagOrderAt = m.tagOrderAt,
+                    lastTag = if (it.lastTag in tags) it.lastTag else tags.first())
+            }
         // the combined history may have reached new prizes (each pays once, on either device)
         checkMilestones()
         payAchievements()
@@ -333,9 +352,13 @@ object Store {
     fun tagColor(tag: String): Long =
         _settings.value.tagColors[tag] ?: TAG_PALETTE[tag.hashCode().mod(TAG_PALETTE.size)]
 
+    /** Called after you change tags by hand, so a paired device gets the change straight away (see Sync). */
+    var onTagsChanged: (() -> Unit)? = null
+
     fun addTag(name: String, color: Long) = updateSettings {
-        if (name in it.tags) it else it.copy(tags = it.tags + name, tagColors = it.tagColors + (name to color))
-    }
+        if (name in it.tags) it else it.copy(tags = it.tags + name, tagColors = it.tagColors + (name to color),
+            tagAdded = it.tagAdded + (name to System.currentTimeMillis()))
+    }.also { onTagsChanged?.invoke() }
 
     /** Renames/recolours a tag. Past sessions with the old name move to the new one so history stays together. */
     fun editTag(old: String, name: String, color: Long) {
@@ -344,19 +367,30 @@ object Store {
                 tags = it.tags.map { t -> if (t == old) name else t }.distinct(),
                 tagColors = it.tagColors - old + (name to color),
                 lastTag = if (it.lastTag == old) name else it.lastTag,
+                tagAdded = it.tagAdded - old + (name to System.currentTimeMillis()),
+                tagDeleted = if (old != name) it.tagDeleted + (old to System.currentTimeMillis()) else it.tagDeleted,
             )
         }
         if (old != name && _sessions.value.any { it.tag == old }) {
             _sessions.value = _sessions.value.map { if (it.tag == old) it.copy(tag = name) else it }
             prefs.edit().putString("sessions", JSONArray(_sessions.value.map { it.toJson() }).toString()).apply()
         }
+        onTagsChanged?.invoke()
     }
+
+    /** Puts the tags in a new order (dragged by hand). */
+    fun reorderTags(order: List<String>) = updateSettings {
+        // only reorder: keep exactly the same tags even if one was added or removed mid-drag
+        val same = order.filter { t -> t in it.tags } + it.tags.filter { t -> t !in order }
+        it.copy(tags = same, tagOrderAt = System.currentTimeMillis())
+    }.also { onTagsChanged?.invoke() }
 
     /** Removes a tag from the list. Past sessions keep their label. */
     fun deleteTag(name: String) = updateSettings {
         val tags = it.tags - name
-        it.copy(tags = tags, tagColors = it.tagColors - name, lastTag = if (it.lastTag == name) tags.first() else it.lastTag)
-    }
+        it.copy(tags = tags, tagColors = it.tagColors - name, lastTag = if (it.lastTag == name) tags.first() else it.lastTag,
+            tagDeleted = it.tagDeleted + (name to System.currentTimeMillis()))
+    }.also { onTagsChanged?.invoke() }
 
     // ---- active session (survives process death) ----
 
@@ -410,6 +444,10 @@ object Store {
         .put("lastTag", lastTag).put("breakMinutes", breakMinutes).put("lastStopwatch", lastStopwatch).put("weatherOn", weatherOn)
         .put("tagColors", JSONObject().apply { tagColors.forEach { (k, v) -> put(k, v) } })
         .apply { forestTags?.let { put("forestTags", JSONArray(it.toList())) } }
+        .apply { witherOnLeave?.let { put("witherOnLeave", it) } }
+        .put("tagAdded", JSONObject().apply { tagAdded.forEach { (k, v) -> put(k, v) } })
+        .put("tagDeleted", JSONObject().apply { tagDeleted.forEach { (k, v) -> put(k, v) } })
+        .put("tagOrderAt", tagOrderAt)
 
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 
@@ -436,6 +474,10 @@ object Store {
             weatherOn = o.optBoolean("weatherOn", d.weatherOn),
             tagColors = o.optJSONObject("tagColors")?.let { tc -> tc.keys().asSequence().associateWith { tc.getLong(it) } } ?: d.tagColors,
             forestTags = o.optJSONArray("forestTags")?.strings()?.toSet(),
+            witherOnLeave = if (o.has("witherOnLeave")) o.getBoolean("witherOnLeave") else null,
+            tagAdded = o.optJSONObject("tagAdded")?.let { m -> m.keys().asSequence().associateWith { m.getLong(it) } } ?: emptyMap(),
+            tagDeleted = o.optJSONObject("tagDeleted")?.let { m -> m.keys().asSequence().associateWith { m.getLong(it) } } ?: emptyMap(),
+            tagOrderAt = o.optLong("tagOrderAt", 0L),
         )
     }
 }
