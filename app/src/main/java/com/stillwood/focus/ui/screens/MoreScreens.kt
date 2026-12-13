@@ -60,6 +60,7 @@ fun SettingsScreen(onOpen: (Screen) -> Unit) {
         item { HubCard("⏰  Time Guard", "Block tempting apps during scheduled windows", "") { onOpen(Screen.GUARD) } }
         item { HubCard("🏷️  Tags", "Study, Work, Reading… make your own", "") { onOpen(Screen.TAGS) } }
         item { HubCard("🔄  Sync devices", "Keep your phone and tablet in step over Wi-Fi", "") { onOpen(Screen.SYNC) } }
+        item { com.stillwood.focus.ui.UpdatesCard() }
     }
 }
 

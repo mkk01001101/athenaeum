@@ -894,6 +894,12 @@ object SpriteData {
     )
 
     private fun second(): Map<String, IntArray> = mapOf(
+        "727_1" to intArrayOf(164, 112, 83, 109, 163, 109),
+        "727_2" to intArrayOf(196, 218, 97, 211, 196, 209),
+        "727_3" to intArrayOf(278, 282, 139, 273, 274, 273),
+        "727_4" to intArrayOf(359, 518, 177, 500, 358, 340),
+        "727_5" to intArrayOf(408, 414, 204, 400, 404, 399),
+        "727_6" to intArrayOf(604, 408, 306, 394, 601, 392),
         "910_1" to intArrayOf(158, 114, 78, 111, 155, 111),
         "910_2" to intArrayOf(162, 186, 81, 180, 158, 180),
         "910_3" to intArrayOf(216, 196, 110, 190, 213, 188),

@@ -153,6 +153,8 @@ private fun Root() {
 
     // While a plant is growing, the rest of the app is off-limits — only the timer is shown.
     LaunchedEffect(locked) { if (locked) { screen = Screen.FOCUS; drawer.close() } }
+    // offers a newer version from GitHub (never while a plant is growing)
+    UpdatePrompt(sessionRunning = locked)
     val parent = when (screen) { Screen.RULES, Screen.TAGS, Screen.SYNC -> Screen.SETTINGS; else -> Screen.FOCUS }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !drawer.isOpen && screen != Screen.FOCUS) { screen = parent }

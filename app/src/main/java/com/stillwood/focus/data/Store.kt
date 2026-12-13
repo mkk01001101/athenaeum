@@ -102,6 +102,8 @@ data class Settings(
     val tagDeleted: Map<String, Long> = emptyMap(),
     /** When the tag order was last changed by hand (for syncing: the newer order wins). */
     val tagOrderAt: Long = 0,
+    /** Look for new versions on GitHub when the app opens. */
+    val updateCheck: Boolean = true,
 )
 
 val TAG_PALETTE = listOf(
@@ -448,6 +450,7 @@ object Store {
         .put("tagAdded", JSONObject().apply { tagAdded.forEach { (k, v) -> put(k, v) } })
         .put("tagDeleted", JSONObject().apply { tagDeleted.forEach { (k, v) -> put(k, v) } })
         .put("tagOrderAt", tagOrderAt)
+        .put("updateCheck", updateCheck)
 
     private fun JSONArray.strings() = (0 until length()).map { getString(it) }
 
@@ -478,6 +481,7 @@ object Store {
             tagAdded = o.optJSONObject("tagAdded")?.let { m -> m.keys().asSequence().associateWith { m.getLong(it) } } ?: emptyMap(),
             tagDeleted = o.optJSONObject("tagDeleted")?.let { m -> m.keys().asSequence().associateWith { m.getLong(it) } } ?: emptyMap(),
             tagOrderAt = o.optLong("tagOrderAt", 0L),
+            updateCheck = o.optBoolean("updateCheck", d.updateCheck),
         )
     }
 }

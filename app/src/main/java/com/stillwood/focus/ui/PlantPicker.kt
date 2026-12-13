@@ -40,44 +40,40 @@ import kotlinx.coroutines.launch
 /** A labelled group of plants in the menu. [total]/[ownedCount] describe the whole colour family. */
 private data class Section(val key: String, val title: String, val blurb: String, val plants: List<Species>, val ownedCount: Int, val total: Int)
 
-/** Section titles and one-line descriptions for each plant family. */
-private val TITLES = mapOf(
-    "Real plants" to ("Real Plants" to "Trees, flowers and crops from the real world"),
-    "Orchard & woodland" to ("Orchard & Woodland" to "Fruit trees, berries and old woodland herbs"),
-    "Alpine" to ("Alpine Plants" to "Tough little plants from high mountains and tundra"),
-    "Desert" to ("Desert Plants" to "Succulents and strange trees that thrive on little water"),
-    "Rainforest" to ("Rainforest Plants" to "Giant leaves, wild flowers and towering trees"),
-    "Prehistoric" to ("Prehistoric Plants" to "Living fossils from the age of the dinosaurs"),
-    "Carnivorous" to ("Carnivorous Plants" to "They catch their own dinner"),
-    "Alchemy" to ("Alchemy Plants" to "Flasks, elixirs, mercury and a philosopher's stone"),
-    "Dream" to ("Dream Plants" to "Clouds, mist and sleepy blossoms"),
-    "Shadow" to ("Shadow Plants" to "Midnight leaves, void flowers and eclipses"),
-    "Music" to ("Music Plants" to "Treble clefs, gramophones, harps, chimes and gongs"),
-    "Time" to ("Time Plants" to "Hourglasses, sundials, pendulums and clocks"),
-    "Candy" to ("Candy Plants" to "Lollipops, gumdrops, chocolate and jellybeans"),
-    "Digital" to ("Digital Plants" to "Neon, pixels, circuits and holograms"),
-    "Textile" to ("Textile Plants" to "Yarn, crochet, patchwork and buttons"),
-    "Prism" to ("Prism Plants" to "Rainbows, mirrors, kaleidoscopes and mirages"),
-    "Cosmic" to ("Cosmic Plants" to "Gyroscopes, orbits and floating stones"),
-    "Scholar" to ("Scholar Plants" to "Ink, quills, parchment and old books"),
-    "Ocean" to ("Ocean Plants" to "Coral, sea glass, kelp and pearls"),
-    "Perfumery" to ("Perfumery Plants" to "Perfume bottles, rosewater, incense and vapour"),
-    "Photography" to ("Photography Plants" to "Old cameras, film reels and scrapbooks"),
-    "Electric" to ("Electric Plants" to "Magnets, Tesla coils and plasma globes"),
-    "Theatre" to ("Theatre Plants" to "Puppets, carousels, jesters and velvet curtains"),
-    "Jewels" to ("Jewel Plants" to "Gold filigree, pearls, rubies, sapphires and emeralds"),
-    "Ceramics" to ("Ceramic Plants" to "Porcelain, kintsugi, terracotta and painted tiles"),
-    "Toys" to ("Toy Plants" to "Wind-up keys, dice, dominoes, plush toys and puzzles"),
-    "Weather" to ("Weather Plants" to "Lightning, tornadoes, hail, rainbows and clouds"),
-    "Bakery" to ("Bakery Plants" to "Sourdough, croissants, pretzels and pastries"),
-    "Architecture" to ("Architecture Plants" to "Cottages, cathedrals and old stone bridges"),
-    "Navigation" to ("Navigation Plants" to "Compasses, maps, astrolabes and lighthouses"),
-    "Glass" to ("Glass Plants" to "Molten glass, stained glass and chandeliers"),
-    "Cat plants" to ("Cat Plants" to "Every one comes with a sleepy cat or two"),
-    "Celestial" to ("Celestial Plants" to "Starlight, moonbeams and galaxies"),
-    "Fantastical & magic" to ("Magic Plants" to "Crystals, clockwork, dragons and storms"),
-    "Fire" to ("Fire Plants" to "Embers, ash and living flame"),
-    "Water" to ("Water Plants" to "Waterfalls, bubbles, mist and tides"),
+/** A menu section: its title, a one-line description, and the plant groups it gathers together. */
+private class Shelf(val title: String, val blurb: String, vararg val groups: String)
+
+/** Real plants go in with the plants they're most like; everything else goes by its own group. */
+private val REAL_HOME = mapOf(
+    500 to "Woodland", 501 to "Woodland", 511 to "Woodland", 513 to "Woodland", 514 to "Woodland", 515 to "Woodland", 516 to "Woodland",
+    502 to "Garden", 503 to "Garden", 504 to "Garden", 505 to "Garden", 510 to "Garden",
+    506 to "Desert", 512 to "Rainforest",
+)
+private val GROUP_HOME = mapOf("Orchard & woodland" to "Woodland", "Alpine" to "Garden")
+private fun shelfGroup(sp: Species) = REAL_HOME[sp.id] ?: GROUP_HOME[sp.group] ?: sp.group
+
+/** The sections of the plant menu, in order. Related plant groups share a section to keep the list short. */
+private val SHELVES = listOf(
+    Shelf("Woodland & Orchard", "Oaks, pines, maples, cherry blossom and fruit trees", "Woodland"),
+    Shelf("Garden & Meadow", "Sunflowers, roses, lavender, berries and tough alpine flowers", "Garden"),
+    Shelf("Desert & Jungle", "Succulents, strange dry-land trees and giant rainforest leaves", "Desert", "Rainforest"),
+    Shelf("Prehistoric & Carnivorous", "Living fossils, and plants that catch their own dinner", "Prehistoric", "Carnivorous"),
+    Shelf("Water & Ocean", "Waterfalls, bubbles, tides, coral, kelp and pearls", "Water", "Ocean"),
+    Shelf("Fire & Storm", "Embers and flame, lightning, tornadoes, hail and rainbows", "Fire", "Weather"),
+    Shelf("Magic Plants", "Crystals, clockwork, dragons and storms", "Fantastical & magic"),
+    Shelf("Alchemy & Perfume", "Flasks, elixirs, perfume bottles, rosewater and incense", "Alchemy", "Perfumery"),
+    Shelf("Dream & Shadow", "Clouds, mist and sleepy blossoms, midnight leaves and eclipses", "Dream", "Shadow"),
+    Shelf("Celestial & Cosmic", "Starlight, moonbeams, gyroscopes, orbits and floating stones", "Celestial", "Cosmic"),
+    Shelf("Music Plants", "Treble clefs, gramophones, harps, chimes and gongs", "Music"),
+    Shelf("Time & Travel", "Hourglasses, sundials and clocks, compasses, maps and lighthouses", "Time", "Navigation"),
+    Shelf("Sweets & Bakery", "Lollipops, chocolate and jellybeans, sourdough, croissants and pastries", "Candy", "Bakery"),
+    Shelf("Electric & Digital", "Magnets, Tesla coils, neon, pixels and circuits", "Electric", "Digital"),
+    Shelf("Glass & Gems", "Prisms, stained glass, chandeliers, gold, pearls and jewels", "Prism", "Glass", "Jewels"),
+    Shelf("Playroom", "Toys, puppets, carousels, yarn and patchwork", "Toys", "Theatre", "Textile"),
+    Shelf("Books & Photographs", "Ink, quills and old books, cameras, film and scrapbooks", "Scholar", "Photography"),
+    Shelf("Clay & Stone", "Porcelain, kintsugi, terracotta, cottages, cathedrals and bridges", "Ceramics", "Architecture"),
+    Shelf("Cat Plants", "Every one comes with a sleepy cat or two", "Cat plants"),
+    Shelf("Legendary", "Prizes for your total hours of focus", "Legendary"),
 )
 
 /**
@@ -107,11 +103,15 @@ fun PlantPickerSheet(selectedId: Int, onPick: (Int) -> Unit, onDismiss: () -> Un
         val mine = owned.mapNotNull { id -> SpeciesCatalog.all.firstOrNull { it.id == id } }
         add(Section("mine", "Your Plants", "Tap one to plant it", mine, mine.size, mine.size))
         // seasonal plants you don't own only show up while they're in season
-        SpeciesCatalog.all.groupBy { it.group }.forEach { (name, all) ->
+        // every group a shelf doesn't name still gets its own section at the end
+        val shelved = SHELVES.flatMap { it.groups.toList() }.toSet()
+        val shelves = SHELVES + SpeciesCatalog.all.map { shelfGroup(it) }.distinct().filter { it !in shelved }.map { Shelf(it, "", it) }
+        shelves.forEach { shelf ->
+            val all = SpeciesCatalog.all.filter { shelfGroup(it) in shelf.groups }
             // cheapest first (legendary prizes by the focus hours they need)
             val rest = all.filter { it.id !in owned && it.inSeason() }.sortedWith(compareBy({ it.price }, { it.milestoneHours }))
             if (rest.isNotEmpty()) add(
-                Section(name, TITLES[name]?.first ?: name, TITLES[name]?.second ?: "", rest, all.count { it.id in owned }, all.count { it.id in owned || it.inSeason() })
+                Section(shelf.title, shelf.title, shelf.blurb, rest, all.count { it.id in owned }, all.count { it.id in owned || it.inSeason() })
             )
         }
     }

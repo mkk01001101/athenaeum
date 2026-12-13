@@ -30,6 +30,9 @@ Download the `.apk` file from the [latest release](https://github.com/mkk0100110
 and open it on your phone (Android 8 or newer). Android will ask you to allow installing apps from your browser or
 file manager the first time.
 
+From version 1.3 the app checks GitHub for new releases when you open it and offers to update (you can turn this off
+in Settings). The first update asks you to allow Athenaeum to install apps; your forest, coins and settings are kept.
+
 ## Build it yourself
 Needs Android Studio (or the Android SDK). Release builds are signed with a key in `signing/` that isn't in the
 repo; without it, they fall back to the debug key.
@@ -47,6 +50,7 @@ repo; without it, they fall back to the debug key.
 - `sound/Ambient.kt`: synthesised soundscapes
 - `sync/`: pairing, encrypted device-to-device sync and merging (`SyncProtocol.kt`, `SyncState.kt`, `Sync.kt`)
 - `weather/Weather.kt`: current weather from Open-Meteo (no API key needed)
+- `update/Updater.kt`: checks GitHub releases for a newer version, downloads it and hands it to Android's installer
 - `ui/`: Compose screens; plant sprites live in `res/drawable-nodpi/sp_<plant>_<stage>.webp`
 
 ## Credits

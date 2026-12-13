@@ -173,6 +173,7 @@ private val ENTRIES = listOf(
     Entry(724, "Baobab Tree", T, DESERT, 600, 0xFFB89070),
     Entry(725, "Joshua Tree", T, DESERT, 500, 0xFFA8B860),
     Entry(726, "Welwitschia", S, DESERT, 550, 0xFF7A9A4A),
+    Entry(727, "Aloe Vera", S, DESERT, 400, 0xFF6AA06A),
     // rainforest
     Entry(750, "Titan Arum", F, RAINFOREST, 650, 0xFF8A2A4A),
     Entry(751, "Bird of Paradise", F, RAINFOREST, 500, 0xFFF0802A),
