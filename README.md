@@ -26,7 +26,7 @@ coins to spend on new species.
 - A live ongoing notification with the timer and your plant, and the focus screen shows over the lock screen.
 
 ## Install
-Download `athenaeum-v1.0.apk` from the [latest release](https://github.com/mkk01001101/athenaeum/releases/latest)
+Download the `.apk` file from the [latest release](https://github.com/mkk01001101/athenaeum/releases/latest)
 and open it on your phone (Android 8 or newer). Android will ask you to allow installing apps from your browser or
 file manager the first time.
 
