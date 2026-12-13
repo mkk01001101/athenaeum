@@ -25,7 +25,7 @@ enum class Sky(val label: String, val emoji: String) {
 }
 
 data class WeatherNow(val sky: Sky, val isDay: Boolean, val tempC: Double, val fetchedAt: Long) {
-    val label get() = (if (!isDay && sky == Sky.CLEAR) "🌙 Clear night" else "${sky.emoji} ${sky.label}") + " · ${tempC.toInt()}°"
+    val label get() = (if (!isDay && sky == Sky.CLEAR) "🌙 Clear night" else "${sky.emoji} ${sky.label}") + " · ${Math.round(tempC)}°"
 }
 
 /** Why there is no weather to show. */
@@ -33,7 +33,7 @@ enum class WeatherIssue { NO_PERMISSION, LOCATION_OFF, NO_FIX, NETWORK }
 
 /**
  * Current conditions at the device's coarse location, from Open-Meteo (free, no account or key).
- * Coordinates are rounded to ~1 km before they leave the phone. Cached for 30 minutes.
+ * Coordinates are rounded to ~1 km before they leave the phone. Cached for 15 minutes (Open-Meteo updates "current" every 15).
  */
 object Weather {
     private val _now = MutableStateFlow<WeatherNow?>(null)
@@ -46,11 +46,14 @@ object Weather {
 
     suspend fun refresh(ctx: Context, force: Boolean = false) {
         val cached = _now.value
-        if (!force && cached != null && System.currentTimeMillis() - cached.fetchedAt < 30 * 60_000L) return
+        if (!force && cached != null && System.currentTimeMillis() - cached.fetchedAt < 15 * 60_000L) return
         if (!hasPermission(ctx)) { _issue.value = WeatherIssue.NO_PERMISSION; _now.value = null; return }
         val lm = ctx.getSystemService(LocationManager::class.java)
         if (!LocationManagerCompat.isLocationEnabled(lm)) { _issue.value = WeatherIssue.LOCATION_OFF; _now.value = null; return }
-        val loc = lastKnown(lm) ?: currentFix(ctx, lm)
+        // A saved fix older than an hour may be from somewhere else: ask for a fresh one first.
+        val saved = lastKnown(lm)
+        val fresh = saved != null && System.currentTimeMillis() - saved.time < 60 * 60_000L
+        val loc = (if (fresh) saved else currentFix(ctx, lm)) ?: saved
         if (loc == null) { _issue.value = WeatherIssue.NO_FIX; return }
         val w = withContext(Dispatchers.IO) { runCatching { fetch(loc.latitude, loc.longitude) }.getOrNull() }
         if (w == null) { _issue.value = WeatherIssue.NETWORK; return }
