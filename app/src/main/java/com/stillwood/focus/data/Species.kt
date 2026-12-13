@@ -109,6 +109,19 @@ private const val TEXTILE = "Textile"
 private const val PRISM = "Prism"
 private const val COSMIC = "Cosmic"
 private const val SCHOLAR = "Scholar"
+private const val OCEAN = "Ocean"
+private const val PERFUME = "Perfumery"
+private const val PHOTO = "Photography"
+private const val ELECTRIC = "Electric"
+private const val THEATRE = "Theatre"
+private const val JEWELS = "Jewels"
+private const val CERAMICS = "Ceramics"
+private const val TOYS = "Toys"
+private const val WEATHER = "Weather"
+private const val BAKERY = "Bakery"
+private const val ARCHITECTURE = "Architecture"
+private const val NAVIGATION = "Navigation"
+private const val GLASS = "Glass"
 private const val CATS = "Cat plants"
 private const val CELESTIAL = "Celestial"
 private const val MAGIC = "Fantastical & magic"
@@ -208,6 +221,10 @@ private val ENTRIES = listOf(
     Entry(834, "Harp Willow", T, MUSIC, 1000, 0xFFC8B060),
     Entry(835, "Trumpet Blossom", F, MUSIC, 900, 0xFFE8B030),
     Entry(836, "Chime Sprout", T, MUSIC, 950, 0xFFB8C0C8),
+    Entry(980, "Tuning-Fork Sprout", T, MUSIC, 900, 0xFFB0B8C0),
+    Entry(981, "Gong-Disc Bloom", T, MUSIC, 950, 0xFFD8A830),
+    Entry(982, "Chime-Cluster Fern", S, MUSIC, 900, 0xFFB8C0C8),
+    Entry(983, "Resonance-String Vine", S, MUSIC, 850, 0xFF8A6A40),
     // time
     Entry(840, "Aeon Tree", T, TIME, 1100, 0xFF8AA04A),
     Entry(841, "Time-Loop Clover", S, TIME, 800, 0xFF4AA04A),
@@ -251,6 +268,82 @@ private val ENTRIES = listOf(
     Entry(901, "Quill Fern", S, SCHOLAR, 900, 0xFF4A4A5A),
     Entry(902, "Parchment Blossom", F, SCHOLAR, 850, 0xFFE0C890),
     Entry(903, "Codex Tree", T, SCHOLAR, 1100, 0xFFC8A060),
+    // ocean
+    Entry(910, "Coral-Branch Sprout", S, OCEAN, 850, 0xFFE8786A),
+    Entry(911, "Sea-Glass Bloom", T, OCEAN, 950, 0xFF6AC8B8),
+    Entry(912, "Sea-Foam Fern", S, OCEAN, 800, 0xFFB8DCE0),
+    Entry(913, "Kelp-Spire Vine", S, OCEAN, 850, 0xFFB8963A),
+    Entry(914, "Pearl-Nacre Willow", T, OCEAN, 1050, 0xFFD8D0E8),
+    // perfumery
+    Entry(920, "Perfume-Vial Sprout", T, PERFUME, 950, 0xFFB8A0E0),
+    Entry(921, "Rosewater Alembic", S, PERFUME, 900, 0xFFE07A8A),
+    Entry(922, "Incense-Smoke Vine", S, PERFUME, 850, 0xFF9A8070),
+    Entry(923, "Elixir-Flask Fern", S, PERFUME, 900, 0xFF6AC8C8),
+    Entry(924, "Vapor-Mist Willow", T, PERFUME, 1000, 0xFF8AC8C0),
+    // photography
+    Entry(930, "Daguerreotype Sprout", T, PHOTO, 900, 0xFFB8B8B8),
+    Entry(931, "Film-Reel Vine", S, PHOTO, 900, 0xFF5A5A5A),
+    Entry(932, "Camera-Obscura Bloom", T, PHOTO, 1000, 0xFF8A5A3A),
+    Entry(933, "Stereoscope Fern", S, PHOTO, 850, 0xFF5F9A4A),
+    Entry(934, "Scrapbook Willow", T, PHOTO, 950, 0xFFE0C8A0),
+    // electric
+    Entry(940, "Lodestone Sprout", T, ELECTRIC, 850, 0xFF6A6A70),
+    Entry(941, "Tesla-Coil Bloom", T, ELECTRIC, 1050, 0xFFB87A4A),
+    Entry(942, "Compass-Needle Vine", S, ELECTRIC, 900, 0xFF4A6A5A),
+    Entry(943, "Plasma-Globe Fern", S, ELECTRIC, 1000, 0xFFA06AE0),
+    Entry(944, "Electromagnet Willow", T, ELECTRIC, 1000, 0xFFC07A4A),
+    // theatre
+    Entry(950, "Marionette Willow", T, THEATRE, 950, 0xFF8AA05A),
+    Entry(951, "Carousel Bloom", T, THEATRE, 1100, 0xFFD8B070),
+    Entry(952, "Jester-Bell Bramble", S, THEATRE, 900, 0xFFC8A030),
+    Entry(953, "Velvet-Curtain Vine", S, THEATRE, 1000, 0xFFB0202A),
+    Entry(954, "Mask-Flora Fern", S, THEATRE, 950, 0xFFD8B860),
+    // jewels
+    Entry(960, "Filigree Gold Sprout", T, JEWELS, 1100, 0xFFD8B040),
+    Entry(961, "Pearl-Oyster Bloom", T, JEWELS, 1000, 0xFFE8E0E8),
+    Entry(962, "Ruby-Facet Cactus", S, JEWELS, 950, 0xFFD0202A),
+    Entry(963, "Sapphire Vine", S, JEWELS, 1000, 0xFF2A4AD0),
+    Entry(964, "Emerald-Fern", S, JEWELS, 950, 0xFF2AB04A),
+    // ceramics
+    Entry(970, "Porcelain Blossom", T, CERAMICS, 950, 0xFF3A5AB0),
+    Entry(971, "Kintsugi Willow", T, CERAMICS, 1050, 0xFFD8B860),
+    Entry(972, "Terra-Cotta Sprout", T, CERAMICS, 850, 0xFFC8703A),
+    Entry(973, "Mosaic Tile Fern", S, CERAMICS, 900, 0xFF3A8A8A),
+    Entry(974, "Majolica Briar", S, CERAMICS, 900, 0xFFD8603A),
+    // toys
+    Entry(990, "Wind-Up Sprout", T, TOYS, 900, 0xFFC8A040),
+    Entry(991, "Dice-Pod Bramble", S, TOYS, 900, 0xFFA06AD0),
+    Entry(992, "Domino Fern", S, TOYS, 850, 0xFF3A3A3A),
+    Entry(993, "Plush-Cotton Bud", T, TOYS, 850, 0xFFE8DCC8),
+    Entry(994, "Puzzle-Piece Willow", T, TOYS, 1000, 0xFF5AA05A),
+    // weather
+    Entry(1000, "Lightning-Spike Sprout", T, WEATHER, 1050, 0xFF6AC8F0),
+    Entry(1001, "Tornado Vine", S, WEATHER, 950, 0xFF8AA0A8),
+    Entry(1002, "Hailstone Bush", S, WEATHER, 900, 0xFFA8D0E8),
+    Entry(1003, "Rainbow-Mist Fern", S, WEATHER, 1000, 0xFFE08AC8),
+    Entry(1004, "Cloud-Cumulus Willow", T, WEATHER, 1050, 0xFFD8E4F0),
+    // bakery
+    Entry(1010, "Sourdough Sprout", T, BAKERY, 800, 0xFFC8904A),
+    Entry(1011, "Croissant Fern", S, BAKERY, 800, 0xFFD8A040),
+    Entry(1012, "Pretzel Bramble", S, BAKERY, 750, 0xFFA0602A),
+    Entry(1013, "Macaron Bloom", S, BAKERY, 850, 0xFFF0A8C0),
+    Entry(1014, "Cinnamon Swirl Willow", T, BAKERY, 900, 0xFFC07A40),
+    // architecture
+    Entry(1021, "Cottage Moss", S, ARCHITECTURE, 950, 0xFF6A9A4A),
+    Entry(1022, "Cathedral Fern", S, ARCHITECTURE, 1100, 0xFFB8B0A0),
+    Entry(1023, "Bridge Vine", S, ARCHITECTURE, 1000, 0xFF8A9A6A),
+    Entry(1024, "Clock-Tower Willow", T, ARCHITECTURE, 1050, 0xFF7A9A4A),
+    // navigation
+    Entry(1030, "Compass Rose Sprout", T, NAVIGATION, 900, 0xFFC8A050),
+    Entry(1031, "Map-Scroll Vine", S, NAVIGATION, 900, 0xFFE0C890),
+    Entry(1032, "Astrolabe Bloom", T, NAVIGATION, 1000, 0xFFC8A050),
+    Entry(1033, "Lighthouse Reed", S, NAVIGATION, 950, 0xFFF2C84B),
+    // glass
+    Entry(1040, "Molten Glass Sprout", T, GLASS, 1000, 0xFFF0A030),
+    Entry(1041, "Stained-Glass Rose", F, GLASS, 1100, 0xFFD0303A),
+    Entry(1042, "Chandelier Willow", T, GLASS, 1100, 0xFFA8D8F0),
+    Entry(1043, "Millefiori Cactus", S, GLASS, 950, 0xFFE06A8A),
+    Entry(1044, "Glass-Bead Fern", S, GLASS, 900, 0xFF3A9A8A),
     // cat plants
     Entry(100, "Catnip Whiskers", S, CATS, 700, 0xFF9B7FD8),
     Entry(101, "Purr Cactus", S, CATS, 800, 0xFF5EA86A),
