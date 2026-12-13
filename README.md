@@ -18,8 +18,14 @@ coins to spend on new species.
 - **Time Guard** to block distracting apps on a schedule, a mindful-break space and ambient soundscapes.
 - A live ongoing notification with the timer and your plant, and the focus screen shows over the lock screen.
 
-## Build and install
-Needs Android Studio (or the Android SDK) and a phone running Android 8 or newer.
+## Install
+Download `athenaeum-v1.0.apk` from the [latest release](https://github.com/mkk01001101/athenaeum/releases/latest)
+and open it on your phone (Android 8 or newer). Android will ask you to allow installing apps from your browser or
+file manager the first time.
+
+## Build it yourself
+Needs Android Studio (or the Android SDK). Release builds are signed with a key in `signing/` that isn't in the
+repo; without it, they fall back to the debug key.
 
     ./gradlew assembleDebug
     adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -36,4 +42,9 @@ Needs Android Studio (or the Android SDK) and a phone running Android 8 or newer
 - `ui/`: Compose screens; plant sprites live in `res/drawable-nodpi/sp_<plant>_<stage>.webp`
 
 ## Credits
-Plant artwork was generated with Google Gemini. Code is under the MIT licence (see `LICENSE`).
+- Inspired by [Forest](https://www.forestapp.cc/). Athenaeum is an independent hobby project and isn't affiliated
+  with or endorsed by Forest or its makers.
+- Made with the help of [Claude](https://claude.ai) by Anthropic.
+- Plant artwork was generated with Google Gemini.
+
+Code is under the MIT licence (see `LICENSE`).

@@ -14,3 +14,6 @@ captures/
 *.aab
 *.jks
 *.keystore
+
+# release signing key and its passwords: never commit, back them up
+signing/
