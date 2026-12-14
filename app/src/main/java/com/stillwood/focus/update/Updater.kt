@@ -40,7 +40,7 @@ sealed interface UpdatePhase {
 object Updater {
     private const val TAG = "Updater"
     private const val LATEST = "https://api.github.com/repos/mkk01001101/athenaeum/releases/latest"
-    private const val CHECK_EVERY = 12 * 60 * 60_000L
+    private const val CHECK_EVERY = 30 * 60_000L
     private const val LATER_FOR = 3 * 24 * 60 * 60_000L
 
     private val _available = MutableStateFlow<Release?>(null)
@@ -68,7 +68,7 @@ object Updater {
         return false
     }
 
-    /** Looks for a newer release. Without [force], at most every 12 hours, and a release put off with Later stays quiet for 3 days. */
+    /** Looks for a newer release. Without [force], at most every 30 minutes, and a release put off with Later stays quiet for 3 days. */
     suspend fun check(ctx: Context, force: Boolean = false) {
         val p = prefs(ctx)
         val now = System.currentTimeMillis()

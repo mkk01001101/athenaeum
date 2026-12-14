@@ -15,7 +15,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.stillwood.focus.data.Store
 import com.stillwood.focus.update.Release
@@ -48,7 +49,7 @@ fun UpdatesCard() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Check for updates", fontWeight = FontWeight.SemiBold)
-                    Text("When the app opens, look on GitHub for a newer version (at most twice a day). " +
+                    Text("When you open the app, look on GitHub for a newer version. " +
                         "You're on ${Updater.installedVersion(ctx)}.",
                         fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -82,7 +83,8 @@ fun UpdatePrompt(sessionRunning: Boolean) {
     val settings by Store.settings.collectAsStateWithLifecycle()
     val available by Updater.available.collectAsStateWithLifecycle()
     val phase by Updater.phase.collectAsStateWithLifecycle()
-    LaunchedEffect(settings.updateCheck) { if (settings.updateCheck) Updater.check(ctx) }
+    // whenever the app opens or you come back to it (the check itself waits 30 minutes between looks)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (settings.updateCheck) scope.launch { Updater.check(ctx) } }
     if (sessionRunning) return
 
     when (val p = phase) {
