@@ -3,6 +3,7 @@ package com.stillwood.focus.focus
 import android.app.KeyguardManager
 import android.content.Context
 import android.os.PowerManager
+import android.os.SystemClock
 import com.stillwood.focus.Notifs
 import com.stillwood.focus.data.ActiveSession
 import com.stillwood.focus.data.MAX_MINUTES
@@ -74,9 +75,17 @@ object FocusEngine {
         records.filter { r -> Store.sessions.value.none { it.id == r.id } }.flatMap { Store.addSession(it) }
 
     fun restore(ctx: Context) {
-        val a = Store.loadActive() ?: return
-        _state.value = FocusState.Running(a)
+        val saved = Store.loadActive() ?: return
         val now = System.currentTimeMillis()
+        // The phone restarted since you "left": shutting down closes the app, which isn't leaving it. The session
+        // carries on, and the time the phone was off counts, like time with the screen off.
+        val restarted = restartedSinceLeaving(saved.leftAt, now, SystemClock.elapsedRealtime())
+        val a = if (restarted) saved.copy(leftAt = null).also { Store.saveActive(it) } else saved
+        _state.value = FocusState.Running(a)
+        if (restarted) {
+            val sp = SpeciesCatalog.byId(a.speciesId)
+            Notifs.alert(ctx, "Your ${sp.name} is still growing", "Your phone restarted, but your session kept going.")
+        }
         // Process was killed while the user was away and the grace period has passed → withered.
         if (a.pausedAt != null) {
             FocusService.start(ctx)
@@ -88,6 +97,9 @@ object FocusEngine {
             FocusService.start(ctx)
         }
     }
+
+    /** True when the phone has been switched on again since [leftAt] (the boot came after it). */
+    fun restartedSinceLeaving(leftAt: Long?, now: Long, sinceBoot: Long): Boolean = leftAt != null && leftAt <= now - sinceBoot
 
     /** Splits a stopwatch run into plants: 180 minutes each, then the rest (see [complete]). */
     fun stopwatchBlocks(minutes: Int): List<Int> = com.stillwood.focus.data.growthBlocks(minutes)
