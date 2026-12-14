@@ -235,8 +235,9 @@ object FocusEngine {
 
     private fun complete(ctx: Context) {
         val a = running ?: return
-        val end = minOf(System.currentTimeMillis(), a.endAt)
-        val minutes = if (a.stopwatch) ((end - a.start - a.pausedMs) / 60_000L).toInt() else a.plannedMin
+        // stopped while paused: the session ended when the pause began, and the pause isn't focus time
+        val end = a.pausedAt ?: minOf(System.currentTimeMillis(), a.endAt)
+        val minutes = if (a.stopwatch) (a.elapsedMs(end) / 60_000L).toInt() else a.plannedMin
         // A stopwatch grows one ancient plant per full 3 hours, plus one for whatever's left over (at the stage those
         // extra minutes reach on their own). Leftovers under STOPWATCH_MIN_MINUTES join the last ancient one.
         val blocks = if (a.stopwatch) stopwatchBlocks(minutes) else listOf(minutes)
@@ -264,9 +265,9 @@ object FocusEngine {
 
     private fun wither(ctx: Context, reason: String, end: Long = System.currentTimeMillis()) {
         val a = running ?: return
-        val stop = end.coerceAtMost(a.endAt)
-        // a withered stopwatch counts the time you actually got through
-        val mins = if (a.stopwatch) ((stop - a.start - a.pausedMs) / 60_000L).toInt().coerceAtLeast(1) else a.plannedMin
+        val stop = a.pausedAt ?: end.coerceAtMost(a.endAt)
+        // a withered stopwatch counts the time you actually got through (a pause in progress isn't part of it)
+        val mins = if (a.stopwatch) (a.elapsedMs(stop) / 60_000L).toInt().coerceAtLeast(1) else a.plannedMin
         // A long stopwatch keeps the ancient plants it already finished (one per full 3 hours, with their coins);
         // only the one still growing withers.
         val full = if (a.stopwatch) mins / MAX_MINUTES else 0
