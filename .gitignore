@@ -21,3 +21,4 @@ signing/
 # original plant art (source files, not part of the app)
 plant_originals/
 plant_originals.zip
+backups/
