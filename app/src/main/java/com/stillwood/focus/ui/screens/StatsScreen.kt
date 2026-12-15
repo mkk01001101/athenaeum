@@ -43,7 +43,8 @@ fun StatsScreen(sleep: Boolean = false) {
     var offset by remember { mutableIntStateOf(0) }
     val (start, end) = periodRange(period, offset)
     val list = sessions.filter { it.start in start until end }
-    val focused = list.sumOf { it.focusedMin }
+    // a day counts the part of each session inside it, matching its hour bars
+    val focused = if (period == Period.DAY) sessions.sumOf { minutesIn(it, start, end) } else list.sumOf { it.focusedMin }
     val rate = if (list.isEmpty()) 0 else list.count { it.success } * 100 / list.size
     // sleep: total per night, only counting days you actually slept (by the day you started)
     val nights = list.filter { it.focusedMin > 0 }.groupBy { dayKey(it.start) }.values.map { n -> n.sumOf { it.focusedMin } }
@@ -75,11 +76,11 @@ fun StatsScreen(sleep: Boolean = false) {
         Spacer(Modifier.height(16.dp))
         Text(if (sleep) "Sleep time" else "Focus time", fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        val buckets = buckets(period, start, list)
+        val buckets = buckets(period, start, list, sessions)
         // tap a bar to see that day's sessions; tap it again to close
         var picked by remember(period, offset, selected) { mutableStateOf<Int?>(null) }
         BarChart(buckets, picked) { i -> picked = if (picked == i) null else i }
-        picked?.let { i -> DayBreakdown(period, buckets[i], list, sleep) }
+        picked?.let { i -> DayBreakdown(period, buckets[i], if (period == Period.DAY) sessions else list, sleep) }
 
         if (sleep) {
             Spacer(Modifier.height(20.dp))
@@ -137,7 +138,20 @@ fun StatsScreen(sleep: Boolean = false) {
 /** One bar: its axis [label], total minutes, and the time span [from] until [to] it covers. */
 private data class Bucket(val label: String, val min: Int, val from: Long, val to: Long)
 
-private fun buckets(p: Period, start: Long, list: List<Session>): List<Bucket> {
+/**
+ * Minutes of [s] that fall between [from] and [to]. A session is spread evenly over the time it ran, so a 7-hour sleep
+ * fills each hour it covers instead of piling into the hour it began (time spent paused is spread out with it).
+ */
+internal fun minutesIn(s: Session, from: Long, to: Long): Int {
+    val span = s.end - s.start
+    if (span <= 0) return if (s.start in from until to) s.focusedMin else 0
+    val overlap = minOf(s.end, to) - maxOf(s.start, from)
+    if (overlap <= 0) return 0
+    return Math.round(s.focusedMin * overlap.toDouble() / span).toInt()
+}
+
+/** Days are drawn hour by hour from every session that overlaps them ([all]); longer periods by the day a session began. */
+private fun buckets(p: Period, start: Long, list: List<Session>, all: List<Session>): List<Bucket> {
     val c = Calendar.getInstance().apply { timeInMillis = start }
     val (n, field, label) = when (p) {
         Period.DAY -> Triple(24, Calendar.HOUR_OF_DAY) { i: Int -> if (i % 6 == 0) "$i" else "" }
@@ -151,13 +165,16 @@ private fun buckets(p: Period, start: Long, list: List<Session>): List<Bucket> {
         Calendar.getInstance().apply { timeInMillis = start; add(field, i) }.timeInMillis
     }
     return (0 until n).map { i ->
-        Bucket(label(i), list.filter { it.start >= edges[i] && it.start < edges[i + 1] }.sumOf { it.focusedMin }, edges[i], edges[i + 1])
+        val min = if (p == Period.DAY) all.sumOf { minutesIn(it, edges[i], edges[i + 1]) }
+        else list.filter { it.start >= edges[i] && it.start < edges[i + 1] }.sumOf { it.focusedMin }
+        Bucket(label(i), min, edges[i], edges[i + 1])
     }
 }
 
 @Composable
 private fun BarChart(data: List<Bucket>, picked: Int?, onPick: (Int) -> Unit) {
-    val max = (data.maxOfOrNull { it.min } ?: 0).coerceAtLeast(30)
+    // a day's bars are hours: a full bar is a full hour
+    val max = if (data.size == 24) 60 else (data.maxOfOrNull { it.min } ?: 0).coerceAtLeast(30)
     val barColor = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
     Column {
@@ -191,7 +208,9 @@ private fun BarChart(data: List<Bucket>, picked: Int?, onPick: (Int) -> Unit) {
 /** The sessions behind one bar, earliest first. */
 @Composable
 private fun DayBreakdown(period: Period, b: Bucket, list: List<Session>, sleep: Boolean) {
-    val inBar = list.filter { it.start >= b.from && it.start < b.to }.sortedBy { it.start }
+    // an hour lists every session running in it; a day, week or month bar the ones that began in it
+    val inBar = (if (period == Period.DAY) list.filter { it.start < b.to && it.end > b.from }
+        else list.filter { it.start >= b.from && it.start < b.to }).sortedBy { it.start }
     val time = java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
     val title = when (period) {
         Period.DAY -> java.text.SimpleDateFormat("h a", java.util.Locale.getDefault()).let { "${it.format(java.util.Date(b.from))} – ${it.format(java.util.Date(b.to))}" }
